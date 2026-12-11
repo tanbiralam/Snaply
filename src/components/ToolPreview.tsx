@@ -5,11 +5,27 @@ import Image from "next/image";
 import { ChevronsLeftRight } from "lucide-react";
 import photo from "../../public/landing/hero.jpg";
 import tiny from "../../public/landing/hero-tiny.png";
+import desk from "../../public/landing/desk.jpg";
+import flowers from "../../public/landing/flowers.jpg";
+import lake from "../../public/landing/lake-mist.jpg";
+import mug from "../../public/landing/mug-window.jpg";
+import portrait from "../../public/landing/portrait-fog.jpg";
+import cutout from "../../public/landing/portrait-cutout.webp";
+import sea from "../../public/landing/sea-rocks.jpg";
+import street from "../../public/landing/street-fog.jpg";
+import texAutumn from "../../public/landing/tex-autumn-ridge.webp";
+import texFuji from "../../public/landing/tex-fuji-morning.webp";
+import texIndigo from "../../public/landing/tex-indigo-hour.webp";
+import texKyoto from "../../public/landing/tex-kyoto-dusk.webp";
+import texPersimmon from "../../public/landing/tex-persimmon-haze.webp";
+import texSage from "../../public/landing/tex-sage-horizon.webp";
 import { cn } from "@/lib/utils";
 
 /*
   Tool-card previews you can play with (homepage grid and /tools). Each shows
-  what its tool does using the hero photo, and reacts to the pointer: moving
+  what its tool does, and no two cards share an image: photo cards each get
+  their own Unsplash photo (credits in context/ui-context.md), the "make a
+  graphic" cards sit on Gradient Generator textures. Each reacts to the pointer: moving
   over a card drives two CSS variables, --px/--py (0–1), so following the
   cursor costs no React re-renders. They're registered with @property in
   index.css, so a card follows with slight smoothing and eases back to rest
@@ -21,17 +37,45 @@ import { cn } from "@/lib/utils";
 /** Set by ToolPreview for cards above the fold, so their photo isn't lazy-loaded (LCP). */
 const EagerContext = createContext(false);
 
-function Photo({ pos = "50% 50%", className, sizes = "320px" }: { pos?: string; className?: string; sizes?: string }) {
+function Photo({
+  src = photo,
+  pos = "50% 50%",
+  className,
+  sizes = "320px",
+}: {
+  src?: typeof photo;
+  pos?: string;
+  className?: string;
+  sizes?: string;
+}) {
   const eager = useContext(EagerContext);
   return (
     <Image
       loading={eager ? "eager" : undefined}
-      src={photo}
+      src={src}
       alt=""
       fill
       sizes={sizes}
       className={cn("object-cover dark:brightness-[0.75] dark:saturate-[0.6]", className)}
       style={{ objectPosition: pos }}
+    />
+  );
+}
+/**
+ * A Gradient Generator texture as a card background (640×360 renders with the
+ * cells scaled up so the texture reads at card size), so the "make a graphic"
+ * cards don't all sit on the blurred hero photo.
+ */
+function Texture({ src, className, sizes = "320px" }: { src: typeof photo; className?: string; sizes?: string }) {
+  const eager = useContext(EagerContext);
+  return (
+    <Image
+      loading={eager ? "eager" : undefined}
+      src={src}
+      alt=""
+      fill
+      sizes={sizes}
+      className={cn("object-cover dark:brightness-[0.8] dark:saturate-[0.75]", className)}
     />
   );
 }
@@ -238,7 +282,7 @@ const at = (x: number, y = 0.5): Pt => ({ x, y });
 /** Framed screenshot that tilts toward the pointer. */
 const Screenshot = live(at(0.5), [at(0.15, 0.25), at(0.85, 0.75)], () => (
   <>
-    <div className="absolute inset-0 bg-[linear-gradient(135deg,hsl(var(--primary)/0.35),hsl(var(--primary)/0.08)_60%,hsl(var(--muted)))]" />
+    <Texture src={texSage} />
     <div className="absolute inset-0 [perspective:700px]">
       <div
         className="absolute inset-[14%_12%] overflow-hidden rounded-md bg-card ring-1 ring-black/5"
@@ -253,7 +297,7 @@ const Screenshot = live(at(0.5), [at(0.15, 0.25), at(0.85, 0.75)], () => (
           ))}
         </div>
         <div className="relative h-full">
-          <Photo pos="50% 45%" />
+          <Photo src={flowers} pos="50% 40%" />
         </div>
       </div>
     </div>
@@ -267,7 +311,7 @@ const OgImage = live(at(0.5), [at(0.15, 0.3), at(0.85, 0.7)], () => (
       className="absolute -inset-[10%]"
       style={{ transform: "translate(calc((0.5 - var(--px)) * 32px), calc((0.5 - var(--py)) * 16px))" }}
     >
-      <Photo pos="60% 40%" />
+      <Texture src={texFuji} />
     </div>
     <div className="absolute inset-0 bg-[linear-gradient(90deg,hsl(var(--background)/0.95)_0%,hsl(var(--background)/0.6)_55%,transparent)]" />
     <div
@@ -295,7 +339,7 @@ const CODE_LINES: { indent: boolean; bars: [string, string][] }[] = [
 /** Code window; a highlight snaps to the line under the pointer. */
 const CodeSnippet = live(at(0.5, 0.45), [at(0.5, 0.2), at(0.5, 0.8)], () => (
   <>
-    <Photo pos="50% 60%" className="scale-110 blur-md" />
+    <Texture src={texKyoto} />
     <div className="absolute inset-[16%_14%] flex flex-col rounded-md bg-[#0e1311]/90 p-3 shadow-xl">
       <div className="mb-2 flex gap-1">
         {["#ff5f57", "#febc2e", "#28c840"].map((c) => (
@@ -342,7 +386,7 @@ const Favicon = live(at(0.2), [at(0.75), at(0.25)], () => (
           transform: `scale(calc(1 + 0.45 * max(0, 1 - max(var(--px) - ${pos}, ${pos} - var(--px)) * 4)))`,
         }}
       >
-        <Photo pos="45% 50%" sizes="64px" />
+        <Texture src={texAutumn} sizes="64px" />
       </span>
     ))}
   </div>
@@ -351,7 +395,7 @@ const Favicon = live(at(0.2), [at(0.75), at(0.25)], () => (
 /** Quote card; a highlighter sweeps along the two lines with the pointer. */
 const Quote = live(at(0.35), [at(1), at(0)], () => (
   <>
-    <Photo pos="50% 30%" className="scale-110 blur-sm" />
+    <Texture src={texPersimmon} />
     <div className="absolute inset-[18%_16%] rounded-md bg-card/95 p-3 shadow-xl">
       <span className="block font-serif text-2xl leading-none text-primary">&ldquo;</span>
       <div className="mt-1 space-y-1.5">
@@ -379,7 +423,7 @@ const Quote = live(at(0.35), [at(1), at(0)], () => (
 /** QR code with a scan line at the pointer's height; what's above it reads as scanned. */
 const QrCode = live(at(0.5, 0.4), [at(0.5, 0.15), at(0.5, 0.85)], () => (
   <>
-    <Photo pos="50% 70%" className="scale-110 blur-md" />
+    <Texture src={texIndigo} />
     <div
       className="absolute left-1/2 top-1/2 h-[64%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-md shadow-xl"
       style={{ aspectRatio: "1", "--scan": "clamp(0%, calc((var(--py) - 0.18) / 0.64 * 100%), 100%)" } as CSSProperties}
@@ -477,7 +521,7 @@ const Resize = live(at(0.5), [at(0.2, 0.4), at(0.8, 0.6)], () => (
   // 16:9 card: a square 80% tall is 45% wide. Inset from the edges so the
   // border and handles stay visible.
   <>
-    <Photo />
+    <Photo src={sea} />
     <div
       className="absolute h-[80%] w-[45%] shadow-[0_0_0_999px_rgb(0_0_0/0.45)] ring-1 ring-white"
       style={{
@@ -500,7 +544,7 @@ const Resize = live(at(0.5), [at(0.2, 0.4), at(0.8, 0.6)], () => (
 /** EXIF panel; the GPS strike-through draws in as the pointer moves right. */
 const Metadata = live(at(0.85), [at(0.15), at(0.85)], () => (
   <>
-    <Photo pos="30% 50%" />
+    <Photo src={street} pos="50% 55%" />
     <div className="absolute bottom-[10%] right-[6%] space-y-0.5 rounded-md bg-background/90 px-2.5 py-2 font-mono text-2xs leading-4 text-foreground shadow-lg backdrop-blur">
       <p>ISO 200 · f/8 · 1/250</p>
       <p className="text-muted-foreground">Camera: X-T5</p>
@@ -518,7 +562,7 @@ const Metadata = live(at(0.85), [at(0.15), at(0.85)], () => (
 /** A blur box that follows the pointer. */
 const Redact = live(at(0.62), [at(0.2, 0.35), at(0.8, 0.65)], () => (
   <>
-    <Photo pos="50% 45%" />
+    <Photo src={desk} pos="50% 50%" />
     <div
       className="absolute h-[56%] w-[38%] overflow-hidden rounded-sm ring-1 ring-white/70"
       style={{
@@ -531,17 +575,19 @@ const Redact = live(at(0.62), [at(0.2, 0.35), at(0.8, 0.65)], () => (
   </>
 ));
 
-/** Cut-out on a checkerboard; the pointer wipes the original back in from the left. */
+/**
+ * A real cut-out (made with the Remove Background tool itself) on a
+ * checkerboard; the pointer wipes the original back in from the left. Both
+ * images share an aspect ratio and position, so they line up exactly.
+ */
 const RemoveBackground = live(at(0), [at(0.75)], () => (
   <>
     <div className="absolute inset-0" style={checker} />
     <div className="absolute inset-0 [filter:drop-shadow(0_6px_10px_rgb(0_0_0/0.25))]">
-      <div className="absolute inset-0 [mask-image:radial-gradient(ellipse_42%_60%_at_50%_55%,#000_57%,transparent_63%)]">
-        <Photo pos="50% 55%" />
-      </div>
+      <Photo src={cutout} pos="50% 38%" />
     </div>
     <div className="absolute inset-0" style={{ clipPath: "inset(0 calc((1 - var(--px)) * 100%) 0 0)" }}>
-      <Photo pos="50% 55%" />
+      <Photo src={portrait} pos="50% 38%" />
     </div>
     <SplitLine fadeAtZero />
   </>
@@ -550,7 +596,7 @@ const RemoveBackground = live(at(0), [at(0.75)], () => (
 /** The © mark follows the pointer over a faint tiled pattern. */
 const Watermark = live(at(0.78, 0.8), [at(0.2, 0.25), at(0.6, 0.6)], () => (
   <>
-    <Photo pos="70% 50%" />
+    <Photo src={mug} pos="40% 50%" />
     <div className="absolute inset-0 grid -rotate-12 scale-125 grid-cols-3 place-items-center font-mono text-2xs font-semibold uppercase tracking-widest text-white/20">
       {Array.from({ length: 9 }, (_, i) => (
         <span key={i}>© Snaply</span>
@@ -628,10 +674,10 @@ const SvgOptimizer = live(at(0.5), [at(0.2), at(0.8)], () => (
 ));
 
 /** Blurred placeholder with a sharp lens following the pointer. */
-const Blurhash = live(at(0.68, 0.42), [at(0.25, 0.35), at(0.75, 0.65)], () => (
+const Blurhash = live(at(0.5, 0.42), [at(0.25, 0.35), at(0.75, 0.65)], () => (
   <>
     <div className="absolute inset-0 scale-125 blur-xl">
-      <Pixelated />
+      <Photo src={lake} pos="50% 45%" sizes="64px" />
     </div>
     <div
       className="absolute inset-0"
@@ -642,7 +688,7 @@ const Blurhash = live(at(0.68, 0.42), [at(0.25, 0.35), at(0.75, 0.65)], () => (
           "radial-gradient(ellipse 22% 40% at calc(var(--px) * 100%) calc(var(--py) * 100%), #000 70%, transparent 100%)",
       }}
     >
-      <Photo />
+      <Photo src={lake} pos="50% 45%" />
     </div>
     <Pill className="bottom-2 left-2">LKO2?U%2Tw=w]~RBVZRi</Pill>
   </>
