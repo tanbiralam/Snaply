@@ -20,6 +20,34 @@ export type QrEye = (typeof QR_EYES)[number]["id"];
 /** Backdrops are the Gradient Generator's texture looks, by name. */
 export const QR_BACKDROPS = GRADIENT_TEXTURES.map((t) => t.name);
 
+/** Subject area: inside it dots shrink so the picture's subject stays visible. */
+export const QR_FOCUS = [
+  { id: "ellipse", label: "Ellipse" },
+  { id: "rect", label: "Rectangle" },
+  { id: "off", label: "Off" },
+] as const;
+export type QrFocus = (typeof QR_FOCUS)[number]["id"];
+
+/** Numeric picture settings and their [min, max]. Shares are fractions; positions/sizes are % of the code. */
+export const QR_RANGES = {
+  dot: [0.3, 0.9],
+  focusDot: [0.2, 0.9],
+  protect: [0, 1],
+  fx: [-50, 50],
+  fy: [-50, 50],
+  fw: [10, 100],
+  fh: [10, 100],
+  soft: [0, 100],
+  zoom: [1, 3],
+  panX: [-100, 100],
+  panY: [-100, 100],
+  brightness: [0.2, 2],
+  contrast: [0.2, 2],
+  saturation: [0, 2],
+  opacity: [0, 1],
+} as const;
+type QrRangeKey = keyof typeof QR_RANGES;
+
 export interface QrSettings {
   text: string;
   ecc: QrEcc;
@@ -31,28 +59,43 @@ export interface QrSettings {
   /** Gradient end color, used when `gradient` is on (diagonal, top-left → bottom-right). */
   fg2: string;
   gradient: boolean;
-  /** Plate color behind the code (the whole background when there's no backdrop). */
+  /** Card color: the quiet zone, the light dots and the ground under the picture. */
   bg: string;
   modules: QrModule;
   eyes: QrEye;
-  /** A GRADIENT_TEXTURES name painted around the code, or "" for none. */
+  /** A GRADIENT_TEXTURES name painted inside the code under the dots, or "" for none. An uploaded photo wins. */
   backdrop: string;
-  /**
-   * Photo mode only: each module's size as a share of its cell. The photo shows
-   * between the dots; bigger dots scan more reliably ("scan protection").
-   */
+  /** Picture mode: module size as a share of its cell, outside / inside the subject area. */
   dot: number;
+  focusDot: number;
+  /** Picture mode: how strongly each cell is tinted toward its module color (0–1). */
+  protect: number;
+  focus: QrFocus;
+  /** Subject area centre offset and size, in % of the code. */
+  fx: number;
+  fy: number;
+  fw: number;
+  fh: number;
+  /** Soft edge of the subject area, % of its radius. */
+  soft: number;
+  /** Picture crop and adjustments. */
+  zoom: number;
+  panX: number;
+  panY: number;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  opacity: number;
 }
 
 export const QR_SIZES = [256, 512, 1024, 2048] as const;
 export const QR_MARGIN = [0, 8] as const;
-export const QR_DOT = [0.3, 0.8] as const;
 
 export const defaultQr: QrSettings = {
   text: "https://snaply.live",
   ecc: "M",
   size: 1024,
-  margin: 3,
+  margin: 4,
   fg: "#23284f",
   fg2: "#7a4f8f",
   gradient: true,
@@ -60,7 +103,22 @@ export const defaultQr: QrSettings = {
   modules: "rounded",
   eyes: "rounded",
   backdrop: "Indigo hour",
-  dot: 0.5,
+  dot: 0.55,
+  focusDot: 0.35,
+  protect: 0.4,
+  focus: "ellipse",
+  fx: 0,
+  fy: 0,
+  fw: 60,
+  fh: 70,
+  soft: 35,
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  brightness: 1,
+  contrast: 1,
+  saturation: 1,
+  opacity: 1,
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -69,7 +127,15 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export function parseQr(raw: unknown): QrSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const d = defaultQr;
+  const nums = Object.fromEntries(
+    (Object.keys(QR_RANGES) as QrRangeKey[]).map((k) => {
+      const v = r[k];
+      const [lo, hi] = QR_RANGES[k];
+      return [k, typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d[k]];
+    })
+  ) as Pick<QrSettings, QrRangeKey>;
   return {
+    ...nums,
     text: typeof r.text === "string" ? r.text.slice(0, 4000) : d.text,
     ecc: r.ecc === "L" || r.ecc === "M" || r.ecc === "Q" || r.ecc === "H" ? r.ecc : d.ecc,
     size: (QR_SIZES as readonly unknown[]).includes(r.size) ? (r.size as number) : d.size,
@@ -84,7 +150,7 @@ export function parseQr(raw: unknown): QrSettings {
     modules: QR_MODULES.find((o) => o.id === r.modules)?.id ?? d.modules,
     eyes: QR_EYES.find((o) => o.id === r.eyes)?.id ?? d.eyes,
     backdrop: r.backdrop === "" || QR_BACKDROPS.includes(r.backdrop as string) ? (r.backdrop as string) : d.backdrop,
-    dot: typeof r.dot === "number" && Number.isFinite(r.dot) ? Math.min(QR_DOT[1], Math.max(QR_DOT[0], r.dot)) : d.dot,
+    focus: QR_FOCUS.find((o) => o.id === r.focus)?.id ?? d.focus,
   };
 }
 
@@ -117,20 +183,60 @@ export interface QrLogo {
   scale: number;
 }
 
-/** A photo drawn under the code in photo mode (never persisted). */
+/** A photo drawn under the code in picture mode (never persisted). */
 export type QrPhoto = Omit<QrLogo, "scale">;
 
 /** Logo share of code width. Above ~25% even level H stops recovering reliably. */
 export const QR_LOGO_SCALE = [0.1, 0.25] as const;
 
+/** Layout in module units: the code plus its quiet zone on a plain card. */
+export const qrLayout = (n: number, s: QrSettings) => ({ total: n + 2 * s.margin, off: s.margin });
+
+/** 0–1: how far inside the subject area a point is (u, v in 0–1 across the code). */
+export function focusMask(s: QrSettings, u: number, v: number) {
+  if (s.focus === "off") return 0;
+  const dx = (u - 0.5 - s.fx / 100) / (s.fw / 200);
+  const dy = (v - 0.5 - s.fy / 100) / (s.fh / 200);
+  const d = s.focus === "ellipse" ? Math.hypot(dx, dy) : Math.max(Math.abs(dx), Math.abs(dy));
+  const e = s.soft / 100;
+  if (d <= 1 - e) return 1;
+  if (d >= 1) return 0;
+  const t = (1 - d) / e;
+  return t * t * (3 - 2 * t);
+}
+
+/** Picture mode: each module's dot size, shrinking toward `focusDot` inside the subject area. */
+const dotSizes = (n: number, s: QrSettings) => (r: number, c: number) =>
+  s.dot + (s.focusDot - s.dot) * focusMask(s, (c + 0.5) / n, (r + 0.5) / n);
+
 /**
- * Layout in module units. With a backdrop the code sits on a rounded plate
- * (at least the 4-module quiet zone the spec asks for) inside a frame where the art shows.
+ * The picture under the code, cropped (zoom/pan), adjusted and faded over the
+ * card color, at `px` square. Callers render it once per change and pass it to
+ * drawQr (canvas) or embed it as a data URL (SVG).
  */
-export function qrLayout(n: number, s: QrSettings) {
-  const pad = s.backdrop ? Math.max(4, s.margin) : s.margin;
-  const frame = s.backdrop ? Math.max(2, Math.round((n + 2 * pad) * 0.12)) : 0;
-  return { total: n + 2 * (pad + frame), off: pad + frame, plate: frame };
+export function pictureLayer(src: CanvasImageSource, sw: number, sh: number, s: QrSettings, px: number) {
+  const c = document.createElement("canvas");
+  c.width = c.height = px;
+  const ctx = c.getContext("2d");
+  if (!ctx) return c;
+  ctx.fillStyle = s.bg;
+  ctx.fillRect(0, 0, px, px);
+  const side = Math.min(sw, sh) / s.zoom;
+  ctx.filter = `brightness(${s.brightness}) contrast(${s.contrast}) saturate(${s.saturation})`;
+  ctx.globalAlpha = s.opacity;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(
+    src,
+    ((sw - side) / 2) * (1 + s.panX / 100),
+    ((sh - side) / 2) * (1 + s.panY / 100),
+    side,
+    side,
+    0,
+    0,
+    px,
+    px
+  );
+  return c;
 }
 
 /**
@@ -191,7 +297,7 @@ function freeModule(n: number) {
     !aligns.some(([ar, ac]) => Math.abs(r - ar) <= 2 && Math.abs(c - ac) <= 2);
 }
 
-/** One module shrunk to `k` of its cell, centred (photo mode). */
+/** One module shrunk to `k` of its cell, centred (picture mode). */
 function smallModule(shape: QrModule, x: number, y: number, k: number) {
   const o = (1 - k) / 2;
   if (shape === "dots") return circle(x + 0.5, y + 0.5, k / 2);
@@ -202,21 +308,54 @@ function smallModule(shape: QrModule, x: number, y: number, k: number) {
 }
 
 /**
- * Photo mode: the light modules as dots, painted in the plate color so they
- * read light over any photo.
+ * Picture mode: the light modules as dots, painted in the card color so they
+ * read light over any picture.
  */
 export function lightPath(m: boolean[][], s: QrSettings, off: number): string {
   const free = freeModule(m.length);
+  const k = dotSizes(m.length, s);
   let d = "";
   m.forEach((row, r) =>
     row.forEach((dark, c) => {
-      if (!dark && free(r, c)) d += smallModule(s.modules, c + off, r + off, s.dot);
+      if (!dark && free(r, c)) d += smallModule(s.modules, c + off, r + off, k(r, c));
     })
   );
   return d;
 }
 
-/** Photo mode: solid plate-colored squares behind the finder and alignment patterns. */
+/**
+ * Picture mode "scan protection": whole cells of one color (dark or light
+ * modules), laid over the picture at low opacity so it leans toward the code.
+ */
+function veilPath(m: boolean[][], off: number, dark: boolean, keep: (r: number, c: number) => boolean): string {
+  const free = freeModule(m.length);
+  let d = "";
+  m.forEach((row, r) =>
+    row.forEach((v, c) => {
+      if (v === dark && free(r, c) && keep(r, c)) d += `M${c + off} ${r + off}h1v1h-1z`;
+    })
+  );
+  return d;
+}
+
+/** Strongest veil opacity, at protection 1. */
+const VEIL = 0.6;
+
+/**
+ * The veil in a few opacity steps: full outside the subject area, fading to a
+ * third inside it, so the subject stays clear while the rest protects the scan.
+ */
+function veils(m: boolean[][], s: QrSettings, off: number) {
+  const n = m.length;
+  const step = (r: number, c: number) => Math.round(focusMask(s, (c + 0.5) / n, (r + 0.5) / n) * 3);
+  return [0, 1, 2, 3].map((i) => ({
+    alpha: f(s.protect * VEIL * (1 - (i / 3) * (2 / 3))),
+    dark: veilPath(m, off, true, (r, c) => step(r, c) === i),
+    light: veilPath(m, off, false, (r, c) => step(r, c) === i),
+  }));
+}
+
+/** Picture mode: solid card-colored squares behind the finder and alignment patterns. */
 export function patternGround(n: number, off: number, eyes: QrEye): string {
   // Rounded to follow the eye style; a small radius keeps the separator ring light.
   const k = eyes === "square" ? 0 : 1.5;
@@ -227,17 +366,19 @@ export function patternGround(n: number, off: number, eyes: QrEye): string {
     [0, n - 8],
   ])
     d += rr(x + off, y + off, 8, 8, [k, k, k, k]);
-  for (const [ar, ac] of alignCentres(n)) d += rr(ac - 2 + off, ar - 2 + off, 5, 5, [k * 0.7, k * 0.7, k * 0.7, k * 0.7]);
+  for (const [ar, ac] of alignCentres(n))
+    d += rr(ac - 2 + off, ar - 2 + off, 5, 5, [k * 0.7, k * 0.7, k * 0.7, k * 0.7]);
   return d;
 }
 
 /**
  * The whole code as one SVG path in module units (fill-rule evenodd), shared
  * by the canvas (via Path2D) and the SVG export so they always match.
- * `photo` shrinks the free modules to dots so a photo shows between them.
+ * `picture` shrinks the free modules to dots so the picture shows between them.
  */
-export function qrPath(m: boolean[][], s: QrSettings, off: number, photo = false): string {
+export function qrPath(m: boolean[][], s: QrSettings, off: number, picture = false): string {
   const n = m.length;
+  const k = dotSizes(n, s);
   // Finder and alignment patterns are drawn whole below: decoders look for their
   // ring ratios, which separate dots or diamonds would break.
   const aligns = alignCentres(n);
@@ -249,7 +390,7 @@ export function qrPath(m: boolean[][], s: QrSettings, off: number, photo = false
       if (!dark(r, c)) continue;
       const x = c + off;
       const y = r + off;
-      if (photo) d += smallModule(s.modules, x, y, s.dot);
+      if (picture) d += smallModule(s.modules, x, y, k(r, c));
       else if (s.modules === "dots") d += circle(x + 0.5, y + 0.5, 0.45);
       else if (s.modules === "diamond")
         d += `M${x + 0.5} ${y}L${x + 1} ${y + 0.5}L${x + 0.5} ${y + 1}L${x} ${y + 0.5}Z`;
@@ -291,57 +432,48 @@ export function qrPath(m: boolean[][], s: QrSettings, off: number, photo = false
   return d;
 }
 
-/** Plate behind the code when there's a backdrop. */
-const platePath = (total: number, plate: number) =>
-  rr(plate, plate, total - 2 * plate, total - 2 * plate, [1.5, 1.5, 1.5, 1.5]);
+/** The ink: flat or a diagonal gradient across the code. */
+function ink(ctx: CanvasRenderingContext2D, s: QrSettings, off: number, n: number) {
+  if (!s.gradient) return s.fg;
+  const g = ctx.createLinearGradient(off, off, off + n, off + n);
+  g.addColorStop(0, s.fg);
+  g.addColorStop(1, s.fg2);
+  return g;
+}
 
-/**
- * Draws at canvas size. `art` is the backdrop already rendered at canvas size
- * (callers cache it; it only changes with backdrop and size).
- */
+/** Draws at canvas size. `layer` is the picture from pictureLayer (picture mode). */
 export function drawQr(
   ctx: CanvasRenderingContext2D,
   m: boolean[][],
   s: QrSettings,
   logo?: { img: CanvasImageSource; meta: QrLogo },
-  art?: CanvasImageSource,
-  photo?: { img: CanvasImageSource; meta: QrPhoto }
+  layer?: CanvasImageSource
 ) {
   const { width } = ctx.canvas;
   const n = m.length;
-  const { total, off, plate } = qrLayout(n, s);
-  const cell = width / total;
+  const { total, off } = qrLayout(n, s);
   ctx.save();
   ctx.clearRect(0, 0, width, width);
-  if (s.backdrop && art) ctx.drawImage(art, 0, 0, width, width);
-  ctx.scale(cell, cell);
+  ctx.scale(width / total, width / total);
   ctx.fillStyle = s.bg;
-  if (s.backdrop) {
-    // Soft shadow lifts the plate off the art.
-    ctx.shadowColor = "rgba(0,0,0,0.22)";
-    ctx.shadowBlur = cell * 1.2;
-    ctx.shadowOffsetY = cell * 0.3;
-    ctx.fill(new Path2D(platePath(total, plate)));
-    ctx.shadowColor = "transparent";
-  } else ctx.fillRect(0, 0, total, total);
-  if (photo) {
-    const { x, y, w, h } = coverCrop(photo.meta);
+  ctx.fillRect(0, 0, total, total);
+  if (layer) {
     ctx.save();
     ctx.clip(new Path2D(rr(off, off, n, n, [0.6, 0.6, 0.6, 0.6])));
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(photo.img, x, y, w, h, off, off, n, n);
+    ctx.drawImage(layer, off, off, n, n);
+    for (const v of veils(m, s, off)) {
+      ctx.globalAlpha = v.alpha;
+      ctx.fillStyle = ink(ctx, s, off, n);
+      ctx.fill(new Path2D(v.dark));
+      ctx.fillStyle = s.bg;
+      ctx.fill(new Path2D(v.light));
+    }
     ctx.restore();
     ctx.fillStyle = s.bg;
-    ctx.fill(new Path2D(patternGround(n, off, s.eyes)));
-    ctx.fill(new Path2D(lightPath(m, s, off)));
+    ctx.fill(new Path2D(patternGround(n, off, s.eyes) + lightPath(m, s, off)));
   }
-  if (s.gradient) {
-    const g = ctx.createLinearGradient(off, off, off + n, off + n);
-    g.addColorStop(0, s.fg);
-    g.addColorStop(1, s.fg2);
-    ctx.fillStyle = g;
-  } else ctx.fillStyle = s.fg;
-  ctx.fill(new Path2D(qrPath(m, s, off, !!photo)), "evenodd");
+  ctx.fillStyle = ink(ctx, s, off, n);
+  ctx.fill(new Path2D(qrPath(m, s, off, !!layer)), "evenodd");
   if (logo) {
     const { pad, img } = logoBox(n, off, logo.meta);
     ctx.fillStyle = s.bg;
@@ -354,29 +486,24 @@ export function drawQr(
   ctx.restore();
 }
 
-/** Source rect (px) that cover-fits a photo into a square. */
-function coverCrop(p: QrPhoto) {
-  const side = Math.min(p.width, p.height);
-  return { x: (p.width - side) / 2, y: (p.height - side) / 2, w: side, h: side };
-}
-
-/** `artUrl` is the backdrop as a data URL (embedded as an <image>). */
-export function qrSvg(m: boolean[][], s: QrSettings, logo?: QrLogo, artUrl?: string, photo?: QrPhoto): string {
+/** `layerUrl` is the pictureLayer as a data URL (picture mode). */
+export function qrSvg(m: boolean[][], s: QrSettings, logo?: QrLogo, layerUrl?: string): string {
   const n = m.length;
-  const { total, off, plate } = qrLayout(n, s);
-  const ink = s.gradient ? "url(#ink)" : s.fg;
+  const { total, off } = qrLayout(n, s);
+  const fill = s.gradient ? "url(#ink)" : s.fg;
   const defs = s.gradient
     ? `<defs><linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="${off}" y1="${off}" x2="${off + n}" y2="${off + n}">` +
       `<stop offset="0" stop-color="${s.fg}"/><stop offset="1" stop-color="${s.fg2}"/></linearGradient></defs>`
     : "";
-  const ground =
-    s.backdrop && artUrl
-      ? `<image href="${artUrl}" width="${total}" height="${total}" preserveAspectRatio="none"/>` +
-        `<path fill="${s.bg}" d="${platePath(total, plate)}"/>`
-      : `<rect width="${total}" height="${total}" fill="${s.bg}"/>`;
-  const under = photo
-    ? `<clipPath id="ph"><path d="${rr(off, off, n, n, [0.6, 0.6, 0.6, 0.6])}"/></clipPath>` +
-      `<image href="${photo.src}" x="${off}" y="${off}" width="${n}" height="${n}" preserveAspectRatio="xMidYMid slice" clip-path="url(#ph)"/>` +
+  const under = layerUrl
+    ? `<clipPath id="pic"><path d="${rr(off, off, n, n, [0.6, 0.6, 0.6, 0.6])}"/></clipPath>` +
+      `<g clip-path="url(#pic)"><image href="${layerUrl}" x="${off}" y="${off}" width="${n}" height="${n}" preserveAspectRatio="none"/>` +
+      veils(m, s, off)
+        .map(
+          (v) => `<g opacity="${v.alpha}"><path fill="${fill}" d="${v.dark}"/><path fill="${s.bg}" d="${v.light}"/></g>`
+        )
+        .join("") +
+      `</g>` +
       `<path fill="${s.bg}" d="${patternGround(n, off, s.eyes)}${lightPath(m, s, off)}"/>`
     : "";
   let overlay = "";
@@ -387,8 +514,8 @@ export function qrSvg(m: boolean[][], s: QrSettings, logo?: QrLogo, artUrl?: str
       `<image href="${logo.src}" x="${img.x}" y="${img.y}" width="${img.w}" height="${img.h}" preserveAspectRatio="xMidYMid meet"/>`;
   }
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${s.size}" height="${s.size}"${s.modules === "square" && s.eyes === "square" ? ' shape-rendering="crispEdges"' : ""}>` +
-    `${defs}${ground}${under}<path fill="${ink}" fill-rule="evenodd" d="${qrPath(m, s, off, !!photo)}"/>${overlay}</svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${s.size}" height="${s.size}"${s.modules === "square" && s.eyes === "square" && !layerUrl ? ' shape-rendering="crispEdges"' : ""}>` +
+    `${defs}<rect width="${total}" height="${total}" fill="${s.bg}"/>${under}<path fill="${fill}" fill-rule="evenodd" d="${qrPath(m, s, off, !!layerUrl)}"/>${overlay}</svg>`
   );
 }
 
