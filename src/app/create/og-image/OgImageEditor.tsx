@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
+import { useLoadedImage } from "@/lib/useLoadedImage";
 import { toast } from "sonner";
 import { Slider } from "@/components/ui/slider";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -348,24 +349,6 @@ const PLATFORMS: { id: Platform; label: string; icon: typeof Twitter }[] = [
   { id: "slack", label: "Slack", icon: Slack },
   { id: "google", label: "Google", icon: Search },
 ];
-
-function useLoadedImage(src: string | null): HTMLImageElement | null {
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
-  useEffect(() => {
-    if (!src) {
-      setImg(null);
-      return;
-    }
-    const im = new window.Image();
-    im.onload = () => setImg(im);
-    im.onerror = () => setImg(null);
-    im.src = src;
-    return () => {
-      im.onload = null;
-    };
-  }, [src]);
-  return img;
-}
 
 function readFile(file: File, cb: (dataUrl: string) => void) {
   const r = new FileReader();

@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import photo from "../../../public/landing/hero.jpg";
+import photo from "../../../public/landing/mug-window.jpg";
 
-/** Closing panel: the hero photo again, framed instead of full-bleed, so the
- *  page ends where it started. */
+/** Closing panel: a quiet still life (mug on a rainy window ledge), mirrored
+ *  so the mug sits right of the copy. */
 export function FinalCta({ toolCount }: { toolCount: number }) {
   return (
     <section className="mx-auto max-w-content px-4 pb-24 pt-8 md:px-6">
@@ -13,7 +13,7 @@ export function FinalCta({ toolCount }: { toolCount: number }) {
           alt=""
           fill
           sizes="(min-width: 1200px) 1152px, 100vw"
-          className="-z-20 object-cover object-[50%_75%] dark:brightness-[0.5]"
+          className="-z-20 -scale-x-100 object-cover object-[50%_60%] dark:brightness-[0.5]"
         />
         <div
           aria-hidden="true"

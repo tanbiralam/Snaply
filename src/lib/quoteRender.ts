@@ -34,6 +34,8 @@ export interface QuoteSettings extends BgSettings {
   font: FontChoice;
   /** Post: card color. Quote: text color. */
   tone: "light" | "dark";
+  /** OG_GENERATED entry for the "generated" (Art) background. */
+  genIndex: number;
 }
 
 export const defaultQuote: QuoteSettings = {
@@ -52,6 +54,7 @@ export const defaultQuote: QuoteSettings = {
   meshIndex: 0,
   grain: 0,
   overlay: 0,
+  genIndex: 0,
 };
 
 interface Fit {
@@ -194,9 +197,14 @@ function drawBigQuote(ctx: CanvasRenderingContext2D, s: QuoteSettings, img: HTML
 }
 
 /** Draw the full card onto a context sized to QUOTE_SIZES[s.size]. */
-export function drawQuote(ctx: CanvasRenderingContext2D, s: QuoteSettings, img: HTMLImageElement | null) {
+export function drawQuote(
+  ctx: CanvasRenderingContext2D,
+  s: QuoteSettings,
+  img: HTMLImageElement | null,
+  gen: HTMLImageElement | null = null
+) {
   const { w: W, h: H } = QUOTE_SIZES[s.size];
-  drawBackground(ctx, s, { bg: null }, W, H);
+  drawBackground(ctx, s, { bg: null, gen }, W, H);
   const u = Math.min(W, H) / 1080;
   if (s.template === "post") drawPost(ctx, s, img, W, H, u);
   else drawBigQuote(ctx, s, img, W, H, u);

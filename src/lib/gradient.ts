@@ -2,8 +2,10 @@
  * Procedural backgrounds. A soft scalar field (the *shape*) is drawn by a
  * *style* through one 4-stop palette, then optional *effects* are applied.
  *
- *   shapes  flow, blobs, swirl, mesh, aurora, waves, rays, marble
- *   styles  fluid, halftone, dots, glass, posterize, lines, pixel, stipple, scanlines
+ *   shapes  flow, blobs, swirl, mesh, aurora, waves, rays, marble, linear
+ *   styles  fluid, halftone, dots, glass, posterize, lines, pixel, stipple, scanlines,
+ *           and tint textures (hatch, flow lines, waves, rings, engrave, triangles,
+ *           hex, diamonds, braille, digits, ascii, mezzotint, bands, bayer, triad)
  *   effects bloom, aberration, vignette
  *
  * Grain is dithering in the *value* domain (noise added before the palette
@@ -21,6 +23,7 @@ export const GRADIENT_SHAPES = [
   { id: "waves", label: "Waves" },
   { id: "rays", label: "Rays" },
   { id: "marble", label: "Marble" },
+  { id: "linear", label: "Linear" },
 ] as const;
 
 export const GRADIENT_STYLES = [
@@ -33,14 +36,33 @@ export const GRADIENT_STYLES = [
   { id: "pixel", label: "Pixel" },
   { id: "stipple", label: "Stipple" },
   { id: "scanlines", label: "CRT" },
+  { id: "hatch", label: "Hatch" },
+  { id: "flowlines", label: "Flow lines" },
+  { id: "wavelines", label: "Waves" },
+  { id: "rings", label: "Rings" },
+  { id: "engrave", label: "Engrave" },
+  { id: "triangles", label: "Triangles" },
+  { id: "hex", label: "Hex dots" },
+  { id: "diamonds", label: "Diamonds" },
+  { id: "braille", label: "Braille" },
+  { id: "digits", label: "Digits" },
+  { id: "ascii", label: "ASCII" },
+  { id: "mezzotint", label: "Mezzotint" },
+  { id: "bands", label: "Bands" },
+  { id: "bayer", label: "Bayer" },
+  { id: "triad", label: "Triad" },
+  { id: "screen", label: "Screen" },
 ] as const;
 
 export type GradientShape = (typeof GRADIENT_SHAPES)[number]["id"];
 export type GradientStyle = (typeof GRADIENT_STYLES)[number]["id"];
 
 /** Styles that use the cell-size slider, and the subset that also uses angle. */
-export const CELL_STYLES: readonly GradientStyle[] = ["halftone", "dots", "glass", "lines", "pixel", "stipple", "scanlines"];
-export const ANGLE_STYLES: readonly GradientStyle[] = ["halftone", "dots", "glass"];
+export const CELL_STYLES: readonly GradientStyle[] = [
+  "halftone", "dots", "glass", "lines", "pixel", "stipple", "scanlines", "hatch", "flowlines", "wavelines", "rings",
+  "engrave", "triangles", "hex", "diamonds", "braille", "digits", "ascii", "mezzotint", "bands", "bayer", "triad", "screen",
+];
+export const ANGLE_STYLES: readonly GradientStyle[] = ["halftone", "dots", "glass", "hatch", "screen"];
 
 export interface GradientSettings {
   shape: GradientShape;
@@ -56,7 +78,7 @@ export interface GradientSettings {
   light: number;
   /** Value-domain dither, 0–0.6. */
   grain: number;
-  /** Palette, dark → light, evenly spaced. */
+  /** Palette, 4 or 5 stops, evenly spaced (usually dark → light). */
   colors: string[];
   /** Cell size in px at a 1920px long side (scales with output): dots, flutes, pixels, line spacing. */
   dot: number;
@@ -133,6 +155,36 @@ export const GRADIENT_LOOKS: { name: string; settings: Look }[] = [
   look("Arcade", { shape: "swirl", style: "scanlines", seed: 5, scale: 1.2, warp: 0.8, grain: 0.05, colors: palette("Violet"), dot: 10, aberration: 0.6, vignette: 0.5 }),
 ];
 
+/**
+ * Textured studies: a straight top-to-bottom 5-stop gradient under one
+ * texture each. Modeled on a reference set kept in references/gradients/.
+ */
+const study = (name: string, style: GradientStyle, colors: string[], dot: number, s: Partial<Look> = {}) =>
+  look(name, { shape: "linear", style, seed: 7, scale: 1, warp: 0.1, light: 0, grain: 0.02, colors, dot, angle: 0, ...s });
+
+export const GRADIENT_TEXTURES: { name: string; settings: Look }[] = [
+  study("Indigo hour", "hatch", ["#23284f", "#403d6e", "#826897", "#dba29e", "#f4c99e"], 16, { angle: 45 }),
+  study("Cedar smoke", "flowlines", ["#1e1a17", "#3a312a", "#685b50", "#a09487", "#cfc6ba"], 18),
+  study("Moon haze", "fluid", ["#3a404e", "#a19d98", "#e2d8c7", "#747883", "#232836"], 12, { grain: 0.07, warp: 0.3 }),
+  study("Kyoto dusk", "digits", ["#0a1633", "#1e3d6e", "#8294a8", "#ebae7e", "#e66c27"], 22),
+  study("Harbor dawn", "rings", ["#0f1a30", "#263953", "#62687c", "#b28887", "#d9ab9e"], 18),
+  study("Moss light", "engrave", ["#dfe3d3", "#a6b79c", "#5d765d", "#223225", "#090d0a"], 12),
+  study("Yuzu grove", "triangles", ["#f3efd2", "#e9dea1", "#cfc770", "#99a454", "#5b6e3b"], 24),
+  study("Aurora field", "dots", ["#8aaedb", "#9bc79f", "#487f48", "#0f271a", "#050807"], 18),
+  study("Sage horizon", "hex", ["#0e1a31", "#2b4872", "#7c9fc4", "#9dbb87", "#6f9658"], 18),
+  study("Kelp forest", "glass", ["#08130f", "#15332f", "#51664d", "#a5a36e", "#e3d7a4"], 20),
+  study("Low tide", "wavelines", ["#c8d5c7", "#86b1ac", "#3e767e", "#173c4a", "#0a1a24"], 20),
+  study("Fuji morning", "bands", ["#f4eae2", "#ecc8b8", "#c0b7be", "#7989a7", "#3e5079"], 14, { warp: 0.7, scale: 0.6 }),
+  study("Snow country", "ascii", ["#d6dadf", "#c7cdd4", "#9ba2ac", "#59606b", "#252a32"], 20),
+  study("Lantern dusk", "braille", ["#28344f", "#65637a", "#c1ac9a", "#bda6a3", "#8e939e"], 10),
+  study("Tottori dunes", "mezzotint", ["#1a2b4a", "#476285", "#b2b4af", "#cca371", "#a9733f"], 6),
+  study("Autumn ridge", "diamonds", ["#24160f", "#5d2e1c", "#a45631", "#d38d5c", "#eac08c"], 18),
+  study("Persimmon haze", "bayer", ["#c4ccd3", "#d3beb8", "#e0a68f", "#e28058", "#d45530"], 7),
+  study("Plum ember", "pixel", ["#2a0e16", "#8f302b", "#bb866c", "#8cbbc4", "#d8d3dc"], 14, { grain: 0.1 }),
+  study("Shrine gate", "triad", ["#10121e", "#2d1827", "#7c2d32", "#c57b71", "#e2d3ce"], 24),
+  study("Red horizon", "screen", ["#0c0b0c", "#7a2621", "#d7585e", "#eeb0bd", "#c2c6cd"], 18, { angle: 45 }),
+];
+
 export const defaultGradient: GradientSettings = { ...GRADIENT_LOOKS[0].settings, width: 1080, height: 1920 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -160,7 +212,7 @@ export function parseGradient(raw: unknown): GradientSettings {
     light: num("light"),
     grain: num("grain"),
     colors:
-      Array.isArray(r.colors) && r.colors.length === 4 && r.colors.every((c) => typeof c === "string" && HEX.test(c))
+      Array.isArray(r.colors) && (r.colors.length === 4 || r.colors.length === 5) && r.colors.every((c) => typeof c === "string" && HEX.test(c))
         ? (r.colors as string[])
         : d.colors,
     dot: num("dot"),
@@ -457,6 +509,10 @@ function shapeFn(s: GradientSettings, aspectW: number, aspectH: number): ShapeFn
         return main * fine * (0.8 + 0.2 * fbm(x * 3, y * 3, s.seed + 6));
       };
     }
+
+    case "linear":
+      // Straight top-to-bottom ramp; warp bends the bands gently.
+      return (x, y) => y / aspectH + w * 0.25 * (fbm(x * k * 2, y * k * 2, s.seed) - 0.5);
   }
 }
 
@@ -483,7 +539,8 @@ export function noiseField(s: GradientSettings) {
     }
   }
   const span = max - min || 1;
-  const gamma = 2 ** (-s.light * 1.5) * 1.3;
+  // Linear keeps its stops where they are at light 0; other shapes lean dark.
+  const gamma = 2 ** (-s.light * 1.5) * (s.shape === "linear" ? 1 : 1.3);
   for (let n = 0; n < data.length; n++) data[n] = ((data[n] - min) / span) ** gamma;
   return { data, fw, fh };
 }
@@ -575,6 +632,163 @@ function paletteLut(colors: string[]): Uint8ClampedArray {
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const idx = (v: number) => Math.round(clamp01(v) * 255) * 3;
 
+/** 5×7 bitmap glyphs, one 5-bit row each (bit 4 = left column). */
+const FONT: Record<string, number[]> = {
+  "0": [14, 17, 19, 21, 25, 17, 14], "1": [4, 12, 4, 4, 4, 4, 14], "2": [14, 17, 1, 2, 4, 8, 31],
+  "3": [31, 2, 4, 2, 1, 17, 14], "4": [2, 6, 10, 18, 31, 2, 2], "5": [31, 16, 30, 1, 1, 17, 14],
+  "6": [6, 8, 16, 30, 17, 17, 14], "7": [31, 1, 2, 4, 8, 8, 8], "8": [14, 17, 17, 14, 17, 17, 14],
+  "9": [14, 17, 17, 15, 1, 2, 12], " ": [0, 0, 0, 0, 0, 0, 0], ".": [0, 0, 0, 0, 0, 12, 12],
+  ":": [0, 12, 12, 0, 12, 12, 0], "-": [0, 0, 0, 31, 0, 0, 0], "=": [0, 0, 31, 0, 31, 0, 0],
+  "+": [0, 4, 4, 31, 4, 4, 0], "*": [0, 4, 21, 14, 21, 4, 0], "#": [10, 10, 31, 10, 31, 10, 10],
+  "%": [24, 25, 2, 4, 8, 19, 3], "@": [14, 17, 23, 21, 23, 16, 15],
+};
+/** Glyphs from sparse to dense ink, picked by brightness. */
+const RAMPS = { digits: "1723456980", ascii: " .:-=+*#%@" };
+
+/** 8×8 ordered-dither thresholds in (0, 1). */
+const BAYER = (() => {
+  let m = [[0]];
+  for (let k = 0; k < 3; k++) {
+    const n = m.length;
+    const q = [[0, 2], [3, 1]];
+    m = Array.from({ length: 2 * n }, (_, y) =>
+      Array.from({ length: 2 * n }, (_, x) => 4 * m[y % n][x % n] + q[Math.floor(y / n)][Math.floor(x / n)])
+    );
+  }
+  return m.flat().map((v) => (v + 0.5) / 64);
+})();
+
+/** Ink for tint textures: a lighter shade on dark ground, a darker one on light ground. */
+function tint(c: number, L: number): number {
+  const t = clamp01((L - 0.5) / 0.22);
+  return (c + (255 - c) * 0.34) * (1 - t) + c * 0.7 * t;
+}
+
+/**
+ * Coverage (0–1) of a tint texture at pixel x, y, in px-accurate distances so
+ * edges stay anti-aliased. `v` is the local luminance (0 dark … 1 light), and
+ * `at` samples luminance anywhere: tone follows the colors, not palette order.
+ */
+function texture(
+  style: GradientStyle,
+  x: number,
+  y: number,
+  v: number,
+  cell: number,
+  ca: number,
+  sa: number,
+  seed: number,
+  at: (x: number, y: number) => number
+): number {
+  const line = (u: number, half: number) => clamp01(half - Math.abs(u - Math.round(u)) * cell + 0.5);
+  switch (style) {
+    case "hatch":
+      return line((x * ca + y * sa) / cell, cell * 0.15);
+
+    case "flowlines": {
+      // Horizontal lines bent by two octaves of noise; brighter = thicker.
+      const L = cell * 8;
+      const dy =
+        (valueNoise(x / L, y / (L * 2), seed + 21) - 0.5) * cell * 3 +
+        (valueNoise(x / (L * 0.4), y / L, seed + 23) - 0.5) * cell;
+      return line((y + dy) / cell, cell * (0.04 + 0.14 * v));
+    }
+
+    case "wavelines":
+      return line((y + cell * 0.35 * Math.sin((Math.PI * 2 * x) / (cell * 7) + y / (cell * 9))) / cell, cell * 0.07 + 0.3);
+
+    case "rings": {
+      const dx = x - Math.round(x / cell) * cell;
+      const dy = y - Math.round(y / cell) * cell;
+      return clamp01(cell * 0.07 - Math.abs(Math.sqrt(dx * dx + dy * dy) - cell * 0.3) + 0.5);
+    }
+
+    case "engrave": {
+      // Up to three line layers switch on as the tone darkens (lines → cross-hatch).
+      const d = 1 - v;
+      let cov = 0;
+      const layers: [number, number, number][] = [[0.7071, 0.7071, 0.1], [0.7071, -0.7071, 0.45], [0, 1, 0.72]];
+      for (const [c, sn, th] of layers) {
+        if (d > th) cov = Math.max(cov, line((x * c + y * sn) / cell, cell * Math.min(0.2, 0.06 + (d - th) * 0.4)));
+      }
+      return cov;
+    }
+
+    case "triangles": {
+      // Staggered rows, alternating up/down; triangle SDF via its three edge normals.
+      const rowH = cell * 0.866;
+      const j = Math.round(y / rowH);
+      const off = j & 1 ? 0.5 : 0;
+      const i = Math.round(x / cell - off);
+      const px = x - (i + off) * cell;
+      const py = (y - j * rowH) * ((i + j) & 1 ? -1 : 1);
+      const dd = Math.max(py, -0.866 * px - 0.5 * py, 0.866 * px - 0.5 * py) - cell * 0.19;
+      return clamp01(0.5 - dd);
+    }
+
+    case "hex": {
+      const rowH = cell * 0.866;
+      const j0 = Math.round(y / rowH);
+      let best = Infinity;
+      for (let j = j0 - 1; j <= j0 + 1; j++) {
+        const off = j & 1 ? 0.5 : 0;
+        const dx = x - (Math.round(x / cell - off) + off) * cell;
+        const dy = y - j * rowH;
+        best = Math.min(best, dx * dx + dy * dy);
+      }
+      return clamp01(cell * (0.26 + 0.12 * v) - Math.sqrt(best) + 0.5);
+    }
+
+    case "screen": {
+      // Tinted 45°-style screen: darker tone → bigger dot.
+      const u = (x * ca + y * sa) / cell;
+      const t = (y * ca - x * sa) / cell;
+      const du = (u - Math.round(u)) * cell;
+      const dv = (t - Math.round(t)) * cell;
+      return clamp01(cell * (0.12 + 0.34 * Math.sqrt(1 - v)) - Math.sqrt(du * du + dv * dv) + 0.5);
+    }
+
+    case "diamonds": {
+      const d = (Math.abs(x - Math.round(x / cell) * cell) + Math.abs(y - Math.round(y / cell) * cell)) / Math.SQRT2;
+      return clamp01(cell * (0.1 + 0.3 * Math.sqrt(v)) - d + 0.5);
+    }
+
+    case "braille": {
+      // 2×4 dot characters with a one-dot gap; brighter cells raise more dots.
+      const cx = Math.floor(x / (3 * cell));
+      const cy = Math.floor(y / (5 * cell));
+      const col = Math.floor((x - cx * 3 * cell) / cell);
+      const row = Math.floor((y - cy * 5 * cell) / cell);
+      if (col > 1 || row > 3) return 0;
+      const cv = at((cx * 3 + 1) * cell, (cy * 5 + 2) * cell);
+      if (hash(cx * 2 + col, cy * 4 + row, seed + 31) > 0.08 + 0.85 * cv) return 0;
+      const dx = x - (cx * 3 + col + 0.5) * cell;
+      const dy = y - (cy * 5 + row + 0.5) * cell;
+      return clamp01(cell * 0.3 - Math.sqrt(dx * dx + dy * dy) + 0.5);
+    }
+
+    case "digits":
+    case "ascii": {
+      // Monospace cells; the glyph is picked by the cell's value (with a little jitter).
+      const cw = cell * 0.7;
+      const ci = Math.floor(x / cw);
+      const cj = Math.floor(y / cell);
+      const ramp = RAMPS[style];
+      const cv = clamp01(at((ci + 0.5) * cw, (cj + 0.5) * cell) + (hash(ci, cj, seed + 37) - 0.5) * 0.12);
+      const g = FONT[ramp[Math.min(ramp.length - 1, Math.floor(cv * ramp.length))]];
+      const col = Math.floor(((x - ci * cw) / cw) * 6);
+      const row = Math.floor(((y - cj * cell) / cell) * 9) - 1;
+      return col < 5 && row >= 0 && row < 7 && (g[row] >> (4 - col)) & 1 ? 1 : 0;
+    }
+
+    case "mezzotint": {
+      const n = 0.6 * valueNoise(x / cell, y / cell, seed + 41) + 0.4 * valueNoise(x / (cell * 0.4), y / (cell * 0.4), seed + 43);
+      return clamp01((n - 0.64) * 10);
+    }
+  }
+  return 0;
+}
+
 /**
  * Renders at w×h (pass a smaller size for previews; output is the same image).
  * Returns RGBA bytes for `new ImageData(px, w, h)`.
@@ -596,6 +810,10 @@ export function renderGradient(s: GradientSettings, w: number, h: number): Uint8
   const TOP = 255 * 3;
   const nLines = Math.max(3, Math.round(160 / s.dot));
   const lineW = Math.max(1, long / 900);
+  // Luminance per palette position, for tone-driven textures.
+  const lum = new Float32Array(256);
+  for (let i = 0; i < 256; i++) lum[i] = (0.2126 * lut[i * 3] + 0.7152 * lut[i * 3 + 1] + 0.0722 * lut[i * 3 + 2]) / 255;
+  const toneAt = (x: number, y: number) => lum[idx(at(x, y)) / 3];
 
   for (let y = 0; y < h; y++) {
     const gy = Math.floor(y / gs);
@@ -719,6 +937,65 @@ export function renderGradient(s: GradientSettings, w: number, h: number): Uint8
           g = lut[idx(v) + 1] * mask;
           b = lut[idx(at(x - off, y) + dither) + 2] * mask;
           break;
+        }
+
+        case "bands": {
+          // Soft terraces (60% flattened) with a pale contour line on each step.
+          const N = nLines;
+          const fv = field[n];
+          const flat = (Math.min(N - 1, Math.floor(fv * N)) + 0.5) / N;
+          const l = idx(v * 0.4 + flat * 0.6);
+          const gxd = (field[n + (x < w - 1 ? 1 : 0)] - field[n - (x > 0 ? 1 : 0)]) / 2;
+          const gyd = (field[n + (y < h - 1 ? w : 0)] - field[n - (y > 0 ? w : 0)]) / 2;
+          const f = fv * N;
+          const dpx = Math.abs(f - Math.round(f)) / Math.max(Math.sqrt(gxd * gxd + gyd * gyd) * N, 1e-6);
+          const cov = clamp01(lineW / 2 - dpx + 0.5) * 0.55;
+          r = lut[l] + (255 - lut[l]) * cov;
+          g = lut[l + 1] + (255 - lut[l + 1]) * cov;
+          b = lut[l + 2] + (255 - lut[l + 2]) * cov;
+          break;
+        }
+
+        case "bayer": {
+          // 8×8 ordered dither between 5 palette levels, on blocks of `cell` px.
+          const ci = Math.floor(x / cell);
+          const cj = Math.floor(y / cell);
+          const cv = at((ci + 0.5) * cell, (cj + 0.5) * cell);
+          const l = idx(Math.min(4, Math.floor(cv * 4 + BAYER[(cj & 7) * 8 + (ci & 7)])) / 4);
+          r = lut[l];
+          g = lut[l + 1];
+          b = lut[l + 2];
+          break;
+        }
+
+        case "triad": {
+          // Slot-mask CRT: R, G, B stripes per triad, staggered slots, dark seams.
+          const sub = cell / 3;
+          const col = Math.floor(x / sub);
+          const ch = col % 3;
+          const yy = y + (Math.floor(x / cell) & 1 ? cell / 2 : 0);
+          const fy = (yy % cell) / cell;
+          const m = (fy > 0.86 ? 0.12 : 1) * Math.sqrt(Math.sin((Math.PI * (x - col * sub)) / sub));
+          const l = idx(v);
+          r = lut[l] * (ch === 0 ? 1.5 : 0.65) * m;
+          g = lut[l + 1] * (ch === 1 ? 1.5 : 0.65) * m;
+          b = lut[l + 2] * (ch === 2 ? 1.5 : 0.65) * m;
+          break;
+        }
+
+        default: {
+          // Tint textures: the smooth gradient, with the texture inked in a nearby shade.
+          const l = idx(v);
+          r = lut[l];
+          g = lut[l + 1];
+          b = lut[l + 2];
+          const L = lum[l / 3];
+          const cov = texture(s.style, x, y, L, cell, ca, sa, s.seed, toneAt);
+          if (cov > 0) {
+            r += (tint(r, L) - r) * cov;
+            g += (tint(g, L) - g) * cov;
+            b += (tint(b, L) - b) * cov;
+          }
         }
       }
       px[n * 4] = r;

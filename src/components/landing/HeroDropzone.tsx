@@ -4,18 +4,21 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ArrowRight, Lock, X } from "lucide-react";
-import photo from "../../../public/landing/hero.jpg";
+import mug from "../../../public/landing/mug-window.jpg";
+import portrait from "../../../public/landing/portrait-fog.jpg";
+import street from "../../../public/landing/street-fog.jpg";
 import { getToolsForFile, toolPath, type Tool } from "@/lib/registry/tools";
 import { setPendingFile } from "@/lib/pending-file";
 import { ToolIcon } from "@/components/ToolIcon";
 import { cn, formatBytes } from "@/lib/utils";
 
-// Three crops of the hero photo fanned like prints on a desk. They open up on
-// hover and spread further while a file is dragged over.
+// Three different photos (a street, a still life, a portrait on top) fanned
+// like prints on a desk. They open up on hover and spread further while a file
+// is dragged over.
 const PRINTS = [
-  { pos: "20% 60%", rest: "-rotate-[9deg] -translate-x-7", open: "-rotate-[14deg] -translate-x-12", hover: "group-hover:-rotate-[12deg] group-hover:-translate-x-9" },
-  { pos: "85% 40%", rest: "rotate-[8deg] translate-x-7", open: "rotate-[14deg] translate-x-12", hover: "group-hover:rotate-[11deg] group-hover:translate-x-9" },
-  { pos: "50% 45%", rest: "-translate-y-1", open: "-translate-y-3", hover: "group-hover:-translate-y-2" },
+  { src: street, pos: "50% 60%", rest: "-rotate-[9deg] -translate-x-7", open: "-rotate-[14deg] -translate-x-12", hover: "group-hover:-rotate-[12deg] group-hover:-translate-x-9" },
+  { src: mug, pos: "35% 55%", rest: "rotate-[8deg] translate-x-7", open: "rotate-[14deg] translate-x-12", hover: "group-hover:rotate-[11deg] group-hover:translate-x-9" },
+  { src: portrait, pos: "50% 28%", rest: "-translate-y-1", open: "-translate-y-3", hover: "group-hover:-translate-y-2" },
 ];
 
 function PhotoStack({ spread }: { spread: boolean }) {
@@ -31,7 +34,7 @@ function PhotoStack({ spread }: { spread: boolean }) {
         >
           <span className="relative block h-full w-full overflow-hidden rounded-[3px]">
             <Image
-              src={photo}
+              src={p.src}
               alt=""
               fill
               sizes="96px"

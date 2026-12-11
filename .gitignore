@@ -32,3 +32,5 @@ next-env.d.ts
 .claude
 .agents
 brag-output
+# Reference images (local only)
+references/

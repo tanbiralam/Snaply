@@ -5,9 +5,11 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   FONT_CHOICES,
   FONT_PRELOAD,
+  OG_GENERATED,
   OG_GRADIENTS,
   OG_MESH,
 } from "@/lib/ogRender";
+import { useLoadedImage } from "@/lib/useLoadedImage";
 import {
   QUOTE_SIZES,
   defaultQuote,
@@ -49,6 +51,7 @@ export default function QuoteEditor() {
   const set = <K extends keyof QuoteSettings>(k: K, v: QuoteSettings[K]) =>
     setS((p) => ({ ...p, [k]: v }));
   const { w: W, h: H } = QUOTE_SIZES[s.size];
+  const gen = useLoadedImage(s.bgType === "generated" ? (OG_GENERATED[s.genIndex] ?? OG_GENERATED[0])?.src ?? null : null);
 
   useEffect(() => {
     if (!("fonts" in document)) return;
@@ -63,8 +66,8 @@ export default function QuoteEditor() {
 
   useEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
-    if (ctx) drawQuote(ctx, s, avatar);
-  }, [s, avatar, fontsReady, W, H]);
+    if (ctx) drawQuote(ctx, s, avatar, gen);
+  }, [s, avatar, gen, fontsReady, W, H]);
 
   const onAvatarFile = (file: File | undefined) => {
     if (!file) return;
@@ -287,8 +290,8 @@ export default function QuoteEditor() {
 
             <div>
               <span className={kicker}>Background</span>
-              <div className="mb-2 grid grid-cols-3 gap-1.5">
-                {(["gradient", "mesh", "solid"] as const).map((b) => (
+              <div className="mb-2 grid grid-cols-4 gap-1.5">
+                {(["gradient", "generated", "mesh", "solid"] as const).map((b) => (
                   <button
                     key={b}
                     type="button"
@@ -296,10 +299,26 @@ export default function QuoteEditor() {
                     onClick={() => set("bgType", b)}
                     className={chip(s.bgType === b)}
                   >
-                    {b[0].toUpperCase() + b.slice(1)}
+                    {b === "generated" ? "Art" : b[0].toUpperCase() + b.slice(1)}
                   </button>
                 ))}
               </div>
+              {s.bgType === "generated" && (
+                <div className="grid grid-cols-4 gap-2">
+                  {OG_GENERATED.map((g, i) => (
+                    <button
+                      key={g.name}
+                      type="button"
+                      title={g.name}
+                      aria-label={`${g.name} background`}
+                      aria-pressed={s.genIndex === i}
+                      onClick={() => set("genIndex", i)}
+                      className={cn(swatch(s.genIndex === i), "bg-cover bg-center")}
+                      style={{ backgroundImage: `url(${g.thumb})` }}
+                    />
+                  ))}
+                </div>
+              )}
               {s.bgType === "gradient" && (
                 <div className="grid grid-cols-7 gap-1.5">
                   {OG_GRADIENTS.map((g) => (
