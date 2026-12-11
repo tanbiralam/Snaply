@@ -6,16 +6,19 @@ import { BrandMark } from "@/components/BrandMark";
 import { GRADIENT_TEXTURES, renderGradient } from "@/lib/gradient";
 import { qrScans } from "@/lib/qrScan";
 import {
-  QR_DOT,
   QR_EYES,
+  QR_FOCUS,
   QR_LOGO_SCALE,
   QR_MODULES,
   QR_MARGIN,
+  QR_RANGES,
   QR_SIZES,
   defaultQr,
   drawQr,
   parseQr,
+  pictureLayer,
   qrColorWarning,
+  qrLayout,
   qrMatrix,
   qrSvg,
   type QrEcc,
@@ -50,10 +53,13 @@ const ECC: { id: QrEcc; hint: string }[] = [
   { id: "H", hint: "30%" },
 ];
 
+/** Texture resolution: it sits under the dots, so finer detail never shows. */
+const ART_PX = 1024;
+
 /**
- * Renders a backdrop look as a square canvas of `px` size. `soften` blurs it a
- * touch (px/600): fine texture right up to the plate can pass for finder
- * patterns and stop scanners locating the code; this keeps the look and scans.
+ * Renders a texture look as a square canvas of `px` size. `soften` blurs it a
+ * touch: fine texture between the dots can read as modules and trip simpler
+ * decoders; a slight blur keeps the look and scans.
  */
 const renderArt = (name: string, px: number, soften = false) => {
   const look = GRADIENT_TEXTURES.find((t) => t.name === name);
@@ -63,13 +69,24 @@ const renderArt = (name: string, px: number, soften = false) => {
   if (look && ctx) {
     ctx.putImageData(new ImageData(renderGradient({ ...look.settings, width: px, height: px }, px, px), px, px), 0, 0);
     if (soften) {
-      ctx.filter = `blur(${px / 600}px)`;
+      ctx.filter = `blur(${px / 400}px)`;
       ctx.drawImage(c, 0, 0);
       ctx.filter = "none";
     }
   }
   return c;
 };
+
+type Range = keyof typeof QR_RANGES;
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const times = (v: number) => `${v.toFixed(2)}×`;
+const signed = (v: number) => `${Math.round(v)}%`;
+
+const swatch = (active: boolean) =>
+  cn(
+    "flex aspect-square items-center justify-center rounded-md border bg-muted bg-cover bg-center text-muted-foreground transition-colors duration-120",
+    active ? "border-primary ring-1 ring-primary" : "hairline hover:border-primary"
+  );
 
 /** Reads an image file into a loaded <img> and its data URL. */
 const readImage = (file: File, done: (img: HTMLImageElement, src: string) => void) => {
@@ -101,11 +118,12 @@ export default function QrCodeEditor() {
   const [loaded, setLoaded] = useState(false);
   // In memory only — the logo is never persisted (same rule as Watermark's logo).
   const [logo, setLogo] = useState<{ img: HTMLImageElement; meta: QrLogo } | null>(null);
-  // The backdrop only changes with its look and the size, so it's rendered once per pair.
+  // The texture only changes with its look, so it's rendered once per pick.
   const [art, setArt] = useState<HTMLCanvasElement | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
-  // Photo mode: the user's image under the code (in memory only, like the logo).
+  // Picture mode: the user's image under the code (in memory only, like the logo). Wins over a texture.
   const [photo, setPhoto] = useState<{ img: HTMLImageElement; meta: QrPhoto } | null>(null);
+  const [outline, setOutline] = useState(true);
   const [scan, setScan] = useState<"checking" | "ok" | "fail">("checking");
 
   const set = <K extends keyof QrSettings>(k: K, v: QrSettings[K]) => setS((p) => ({ ...p, [k]: v }));
@@ -118,8 +136,8 @@ export default function QrCodeEditor() {
 
   useEffect(() => {
     if (!loaded) return;
-    setArt(s.backdrop ? renderArt(s.backdrop, s.size, true) : null);
-  }, [s.backdrop, s.size, loaded]);
+    setArt(s.backdrop ? renderArt(s.backdrop, ART_PX, true) : null);
+  }, [s.backdrop, loaded]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -131,6 +149,18 @@ export default function QrCodeEditor() {
   }, [s, loaded]);
 
   const matrix = useMemo(() => qrMatrix(s.text, s.ecc), [s.text, s.ecc]);
+  const n = matrix?.length ?? 0;
+  const { total, off } = qrLayout(n, s);
+  const src = photo
+    ? { img: photo.img, w: photo.meta.width, h: photo.meta.height }
+    : art && { img: art, w: ART_PX, h: ART_PX };
+  const layerPx = n ? Math.round((s.size * n) / total) : 0;
+  const layer = useMemo(
+    () => (src && layerPx ? pictureLayer(src.img, src.w, src.h, s, layerPx) : null),
+    // Only the picture settings matter; listing them keeps text edits from re-rendering the picture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [src?.img, layerPx, s.bg, s.zoom, s.panX, s.panY, s.brightness, s.contrast, s.saturation, s.opacity]
+  );
   const warning =
     qrColorWarning(s.fg, s.bg) ??
     (s.gradient ? qrColorWarning(s.fg2, s.bg) : null) ??
@@ -145,8 +175,8 @@ export default function QrCodeEditor() {
 
   useEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
-    if (ctx && matrix) drawQr(ctx, matrix, s, logo ?? undefined, art ?? undefined, photo ?? undefined);
-  }, [matrix, s, logo, art, photo]);
+    if (ctx && matrix) drawQr(ctx, matrix, s, logo ?? undefined, layer ?? undefined);
+  }, [matrix, s, logo, layer]);
 
   // Re-check scannability shortly after every change (debounced; drawing above runs first).
   useEffect(() => {
@@ -163,7 +193,7 @@ export default function QrCodeEditor() {
       alive = false;
       clearTimeout(t);
     };
-  }, [matrix, s, logo, art, photo]);
+  }, [matrix, s, logo, layer]);
 
   // SVGs without width/height report 0 — fall back to a square.
   const dims = (img: HTMLImageElement) => ({ width: img.naturalWidth || 1, height: img.naturalHeight || 1 });
@@ -211,8 +241,8 @@ export default function QrCodeEditor() {
 
   const downloadSvg = () => {
     if (!matrix) return;
-    const artUrl = s.backdrop && art ? art.toDataURL("image/jpeg", 0.92) : undefined;
-    save(new Blob([qrSvg(matrix, s, logo?.meta, artUrl, photo?.meta)], { type: "image/svg+xml" }), "svg");
+    const layerUrl = layer ? layer.toDataURL("image/jpeg", 0.92) : undefined;
+    save(new Blob([qrSvg(matrix, s, logo?.meta, layerUrl)], { type: "image/svg+xml" }), "svg");
   };
 
   const copy = async () => {
@@ -223,6 +253,54 @@ export default function QrCodeEditor() {
       toast.error("Your browser blocked copying images — use Download instead");
     }
   };
+
+  const range = (k: Range, label: string, fmt: (v: number) => string, step = 1) => {
+    const [lo, hi] = QR_RANGES[k];
+    // Fractions slide in hundredths.
+    const scale = hi <= 3 ? 100 : 1;
+    return (
+      <label key={k} className="block">
+        <span className={cn(kicker, "mb-1 flex justify-between")}>
+          {label}
+          <span className="normal-case">{fmt(s[k])}</span>
+        </span>
+        <input
+          type="range"
+          min={lo * scale}
+          max={hi * scale}
+          step={step}
+          value={Math.round(s[k] * scale)}
+          onChange={(e) => set(k, Number(e.target.value) / scale)}
+          onDoubleClick={() => set(k, defaultQr[k])}
+          className="w-full accent-primary"
+        />
+      </label>
+    );
+  };
+
+  const panel = (title: string, children: React.ReactNode) => (
+    <details open className="group">
+      <summary className={cn(kicker, "mb-0 cursor-pointer list-none select-none")}>
+        <span className="inline-block w-3 transition-transform group-open:rotate-90">›</span>
+        {title}
+      </summary>
+      <div className="mt-3 flex flex-col gap-3">{children}</div>
+    </details>
+  );
+
+  // Subject area outline, in code units (preview only: drawn over the canvas, never exported).
+  const fc = {
+    x: off + n * (0.5 + s.fx / 100),
+    y: off + n * (0.5 + s.fy / 100),
+    rx: (n * s.fw) / 200,
+    ry: (n * s.fh) / 200,
+  };
+  const outlineShape =
+    s.focus === "ellipse" ? (
+      <ellipse cx={fc.x} cy={fc.y} rx={fc.rx} ry={fc.ry} />
+    ) : (
+      <rect x={fc.x - fc.rx} y={fc.y - fc.ry} width={fc.rx * 2} height={fc.ry * 2} />
+    );
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
@@ -239,19 +317,36 @@ export default function QrCodeEditor() {
               Turn your QR code into art.
             </h1>
             <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
-              Shapes, gradients, textured backdrops or your own photo. Checked to scan before you download.
+              Your photo or a texture inside the code, on a clean card. Checked to scan before you download.
             </p>
           </div>
           {matrix ? (
             <>
-              <div className="flex min-h-0 w-full flex-1 items-center justify-center">
-                <canvas
-                  ref={canvasRef}
-                  width={s.size}
-                  height={s.size}
-                  aria-label="QR code preview"
-                  className="block aspect-square h-full max-h-[28rem] w-auto max-w-full rounded-lg shadow-modal"
-                />
+              <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+                <div className="relative h-[min(100cqw,100cqh,28rem)] w-[min(100cqw,100cqh,28rem)]">
+                  <canvas
+                    ref={canvasRef}
+                    width={s.size}
+                    height={s.size}
+                    aria-label="QR code preview"
+                    className="block h-full w-full rounded-lg shadow-modal"
+                  />
+                  {layer && outline && s.focus !== "off" && (
+                    <svg
+                      aria-hidden="true"
+                      viewBox={`0 0 ${total} ${total}`}
+                      className="pointer-events-none absolute inset-0 h-full w-full"
+                      fill="none"
+                    >
+                      <g stroke="rgba(0,0,0,0.45)" strokeWidth={0.3}>
+                        {outlineShape}
+                      </g>
+                      <g stroke="#fff" strokeWidth={0.15} strokeDasharray="0.6 0.5">
+                        {outlineShape}
+                      </g>
+                    </svg>
+                  )}
+                </div>
               </div>
               <p
                 role="status"
@@ -266,8 +361,8 @@ export default function QrCodeEditor() {
                   ? "Checking scan…"
                   : scan === "ok"
                     ? "Scans"
-                    : photo
-                      ? "Hard to read: raise dot size or pick a calmer photo"
+                    : layer
+                      ? "Hard to read: raise scan protection or dot size"
                       : "Hard to read: raise contrast or error correction"}
               </p>
             </>
@@ -327,95 +422,116 @@ export default function QrCodeEditor() {
             </div>
 
             <div>
-              <span className={kicker}>Backdrop</span>
+              <span className={kicker}>Picture inside the code</span>
               <div className="grid grid-cols-7 gap-1">
                 <button
                   type="button"
-                  aria-label="No backdrop"
-                  aria-pressed={!s.backdrop}
+                  aria-label="No picture"
+                  aria-pressed={!src}
                   title="None"
-                  onClick={() => set("backdrop", "")}
-                  className={cn(
-                    "flex aspect-square items-center justify-center rounded-md border text-muted-foreground transition-colors duration-120",
-                    !s.backdrop ? "border-primary ring-1 ring-primary" : "hairline hover:border-primary"
-                  )}
+                  onClick={() => {
+                    setPhoto(null);
+                    set("backdrop", "");
+                  }}
+                  className={swatch(!src)}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
-                {GRADIENT_TEXTURES.map((t) => (
-                  <button
-                    key={t.name}
-                    type="button"
-                    aria-label={`${t.name} backdrop`}
-                    aria-pressed={s.backdrop === t.name}
-                    title={t.name}
-                    onClick={() => set("backdrop", t.name)}
-                    className={cn(
-                      "aspect-square rounded-md border bg-muted bg-cover transition-colors duration-120",
-                      s.backdrop === t.name ? "border-primary ring-1 ring-primary" : "hairline hover:border-primary"
-                    )}
-                    style={thumbs[t.name] ? { backgroundImage: `url(${thumbs[t.name]})` } : undefined}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className={kicker}>Photo</span>
-              <div className="flex items-center gap-2">
-                <label className="relative flex flex-1 cursor-pointer items-center gap-2 rounded-md border border-dashed hairline px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+                <label
+                  title={photo ? "Change photo" : "Upload a photo"}
+                  className={cn(swatch(!!photo), "cursor-pointer")}
+                  style={photo ? { backgroundImage: `url(${photo.meta.src})` } : undefined}
+                >
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
+                    aria-label="Upload a photo"
                     onChange={(e) => {
                       onPhotoFile(e.target.files?.[0]);
                       e.target.value = "";
                     }}
                     className="sr-only"
                   />
-                  {photo ? (
-                    <span
-                      aria-hidden="true"
-                      className="h-6 w-6 shrink-0 rounded bg-cover bg-center"
-                      style={{ backgroundImage: `url(${photo.meta.src})` }}
-                    />
-                  ) : (
-                    <ImagePlus className="h-4 w-4 shrink-0" />
-                  )}
-                  {photo ? "Change photo" : "Draw the code over a photo"}
+                  {!photo && <ImagePlus className="h-3.5 w-3.5" />}
                 </label>
-                {photo && (
+                {GRADIENT_TEXTURES.map((t) => (
                   <button
+                    key={t.name}
                     type="button"
-                    aria-label="Remove photo"
-                    onClick={() => setPhoto(null)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-md border hairline text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-              {photo && (
-                <label className="mt-3 block">
-                  <span className={cn(kicker, "flex justify-between")}>
-                    Dot size
-                    <span className="normal-case">{Math.round(s.dot * 100)}%</span>
-                  </span>
-                  <input
-                    type="range"
-                    min={QR_DOT[0] * 100}
-                    max={QR_DOT[1] * 100}
-                    step={1}
-                    value={Math.round(s.dot * 100)}
-                    onChange={(e) => set("dot", Number(e.target.value) / 100)}
-                    className="w-full accent-primary"
+                    aria-label={`${t.name} texture`}
+                    aria-pressed={!photo && s.backdrop === t.name}
+                    title={t.name}
+                    onClick={() => {
+                      setPhoto(null);
+                      set("backdrop", t.name);
+                    }}
+                    className={swatch(!photo && s.backdrop === t.name)}
+                    style={thumbs[t.name] ? { backgroundImage: `url(${thumbs[t.name]})` } : undefined}
                   />
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    Smaller dots show more photo; bigger dots scan more reliably.
-                  </span>
-                </label>
-              )}
+                ))}
+              </div>
             </div>
+
+            {src && (
+              <>
+                {panel("Dots", [
+                  range("dot", "Dot size", pct),
+                  range("protect", "Scan protection", pct),
+                  <p key="hint" className="text-xs text-muted-foreground">
+                    Smaller dots and less protection show more picture; more of either scans more reliably.
+                  </p>,
+                ])}
+                {panel("Subject", [
+                  <p key="hint" className="text-xs text-muted-foreground">
+                    Mark what matters in the picture. Dots get smaller there so it stays visible.
+                  </p>,
+                  <div key="shape" className="grid grid-cols-3 gap-1.5">
+                    {QR_FOCUS.map((o) => (
+                      <button
+                        key={o.id}
+                        type="button"
+                        aria-pressed={s.focus === o.id}
+                        onClick={() => set("focus", o.id)}
+                        className={chip(s.focus === o.id)}
+                      >
+                        {o.label}
+                      </button>
+                    ))}
+                  </div>,
+                  ...(s.focus === "off"
+                    ? []
+                    : [
+                        range("focusDot", "Dots on the subject", pct),
+                        range("fx", "Horizontal", signed),
+                        range("fy", "Vertical", signed),
+                        range("fw", "Width", signed),
+                        range("fh", "Height", signed),
+                        range("soft", "Soft edge", signed),
+                        <label
+                          key="outline"
+                          className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={outline}
+                            onChange={(e) => setOutline(e.target.checked)}
+                            className="accent-primary"
+                          />
+                          Show outline (preview only)
+                        </label>,
+                      ]),
+                ])}
+                {panel("Adjust picture", [
+                  range("zoom", "Zoom", times),
+                  range("panX", "Position X", signed),
+                  range("panY", "Position Y", signed),
+                  range("brightness", "Brightness", times),
+                  range("contrast", "Contrast", times),
+                  range("saturation", "Saturation", times),
+                  range("opacity", "Opacity", pct),
+                ])}
+              </>
+            )}
 
             <div>
               <span className={kicker}>Error correction</span>
@@ -541,7 +657,7 @@ export default function QrCodeEditor() {
                   [
                     ["fg", s.gradient ? "Start" : "Code"],
                     ...(s.gradient ? ([["fg2", "End"]] as const) : []),
-                    ["bg", s.backdrop ? "Plate" : "Background"],
+                    ["bg", "Card"],
                   ] as const
                 ).map(([k, label]) => (
                   <label
