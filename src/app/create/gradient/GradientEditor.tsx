@@ -11,6 +11,7 @@ import {
   GRADIENT_SHAPES,
   GRADIENT_SIZES,
   GRADIENT_STYLES,
+  GRADIENT_TEXTURES,
   RANGES,
   defaultGradient,
   generatePalette,
@@ -36,24 +37,30 @@ const chip = (active: boolean) =>
       : "hairline text-muted-foreground hover:bg-secondary hover:text-foreground"
   );
 
-const kicker =
-  "mb-2 block font-mono text-2xs font-medium uppercase tracking-wider text-muted-foreground";
+const kicker = "mb-2 block font-mono text-2xs font-medium uppercase tracking-wider text-muted-foreground";
 const ghostBtn =
   "inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border hairline text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-50";
 const swatch = "h-7 w-full cursor-pointer rounded-md border border-input bg-background p-0.5";
 
 const randomSeed = () => Math.floor(Math.random() * 1_000_000);
 
-/** Small square previews of each look, rendered once on the client. */
+const ALL_LOOKS = [
+  { label: "Looks", items: GRADIENT_LOOKS },
+  { label: "Textures", items: GRADIENT_TEXTURES },
+];
+
+/** Small square previews of each look, rendered once on the client, keyed by name. */
 const lookThumbs = () =>
-  GRADIENT_LOOKS.map(({ settings }) => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 96;
-    // Render as if 960px wide so dot cells stay visible at thumbnail size.
-    const px = renderGradient({ ...settings, width: 1080, height: 1080, dot: settings.dot * 6 }, 96, 96);
-    c.getContext("2d")?.putImageData(new ImageData(px, 96, 96), 0, 0);
-    return c.toDataURL();
-  });
+  Object.fromEntries(
+    ALL_LOOKS.flatMap((g) => g.items).map(({ name, settings }) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 96;
+      // Render as if 960px wide so dot cells stay visible at thumbnail size.
+      const px = renderGradient({ ...settings, width: 1080, height: 1080, dot: settings.dot * 6 }, 96, 96);
+      c.getContext("2d")?.putImageData(new ImageData(px, 96, 96), 0, 0);
+      return [name, c.toDataURL()];
+    })
+  );
 
 const loadSettings = (): GradientSettings => {
   try {
@@ -103,10 +110,9 @@ export default function GradientEditor() {
   const [s, setS] = useState<GradientSettings>(defaultGradient);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [thumbs, setThumbs] = useState<string[]>([]);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
-  const set = <K extends keyof GradientSettings>(k: K, v: GradientSettings[K]) =>
-    setS((p) => ({ ...p, [k]: v }));
+  const set = <K extends keyof GradientSettings>(k: K, v: GradientSettings[K]) => setS((p) => ({ ...p, [k]: v }));
 
   useEffect(() => {
     setS(loadSettings());
@@ -200,29 +206,31 @@ export default function GradientEditor() {
 
         <aside className="max-h-96 shrink-0 overflow-y-auto border-t hairline lg:max-h-none lg:w-72 lg:border-l lg:border-t-0">
           <div className="flex h-full flex-col gap-5 p-4">
-            <div>
-              <span className={kicker}>Looks</span>
-              <div className="grid grid-cols-4 gap-1.5">
-                {GRADIENT_LOOKS.map((look, i) => (
-                  <button
-                    key={look.name}
-                    type="button"
-                    aria-label={`${look.name} look`}
-                    onClick={() => setS((p) => ({ ...p, ...look.settings }))}
-                    className="group relative overflow-hidden rounded-md border hairline transition-colors duration-120 hover:border-primary"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="block aspect-square w-full bg-muted bg-cover"
-                      style={thumbs[i] ? { backgroundImage: `url(${thumbs[i]})` } : undefined}
-                    />
-                    <span className="absolute inset-x-0 bottom-0 bg-background/80 py-0.5 text-center font-mono text-2xs text-foreground">
-                      {look.name}
-                    </span>
-                  </button>
-                ))}
+            {ALL_LOOKS.map((group) => (
+              <div key={group.label}>
+                <span className={kicker}>{group.label}</span>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {group.items.map((look) => (
+                    <button
+                      key={look.name}
+                      type="button"
+                      aria-label={`${look.name} look`}
+                      onClick={() => setS((p) => ({ ...p, ...look.settings }))}
+                      className="group relative overflow-hidden rounded-md border hairline transition-colors duration-120 hover:border-primary"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="block aspect-square w-full bg-muted bg-cover"
+                        style={thumbs[look.name] ? { backgroundImage: `url(${thumbs[look.name]})` } : undefined}
+                      />
+                      <span className="absolute inset-x-0 bottom-0 truncate bg-background/80 px-0.5 py-0.5 text-center font-mono text-2xs text-foreground">
+                        {look.name}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            ))}
 
             <div>
               <span className={kicker}>Shape</span>
@@ -268,12 +276,7 @@ export default function GradientEditor() {
                 <Sparkles className="h-4 w-4" />
                 Surprise me
               </button>
-              <button
-                type="button"
-                onClick={shuffle}
-                title="New random pattern, same settings"
-                className={ghostBtn}
-              >
+              <button type="button" onClick={shuffle} title="New random pattern, same settings" className={ghostBtn}>
                 <Dices className="h-4 w-4" />
                 Shuffle
               </button>
@@ -330,19 +333,31 @@ export default function GradientEditor() {
                         "h-8 rounded-md border transition-colors duration-120",
                         active ? "border-primary ring-1 ring-primary" : "hairline"
                       )}
-                      style={{ background: `linear-gradient(135deg, ${p.colors.join(", ")})` }}
+                      style={{
+                        background: `linear-gradient(135deg, ${p.colors.join(", ")})`,
+                      }}
                     />
                   );
                 })}
               </div>
-              <div className="mt-2 grid grid-cols-4 gap-1.5">
+              <div
+                className="mt-2 grid gap-1.5"
+                style={{
+                  gridTemplateColumns: `repeat(${s.colors.length}, minmax(0, 1fr))`,
+                }}
+              >
                 {s.colors.map((c, i) => (
                   <input
                     key={i}
                     type="color"
                     aria-label={`Color stop ${i + 1}`}
                     value={c}
-                    onChange={(e) => set("colors", s.colors.map((x, j) => (j === i ? e.target.value : x)))}
+                    onChange={(e) =>
+                      set(
+                        "colors",
+                        s.colors.map((x, j) => (j === i ? e.target.value : x))
+                      )
+                    }
                     className={swatch}
                   />
                 ))}
