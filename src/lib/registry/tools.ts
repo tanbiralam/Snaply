@@ -123,6 +123,7 @@ export const tools: readonly Tool[] = [
     ],
     icon: "Binary",
     status: "live",
+    featured: true,
   },
   {
     slug: "quote",
