@@ -22,10 +22,31 @@ export const blobToPng = async (blob: Blob) => {
 // Takes the PNG as a promise so the clipboard write starts inside the click:
 // Safari drops the user activation if it waits for the encode first.
 export const copyImage = async (png: Promise<Blob>) => {
+  // Tell a failed export (e.g. a canvas past the browser's size limit) apart
+  // from the browser refusing the clipboard write.
+  let exportFailed = false;
+  const pending = png.catch((err: unknown) => {
+    exportFailed = true;
+    throw err;
+  });
+  // The write can reject before the export settles; keep that rejection handled.
+  pending.catch(() => {});
+
+  if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+    toast.error("Your browser can't copy images. Use Download instead");
+    return;
+  }
+
   try {
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": pending })]);
     toast.success("Copied to clipboard");
   } catch {
-    toast.error("Your browser blocked copying images. Use Download instead");
+    if (exportFailed) {
+      toast.error("Export failed", {
+        description: "Couldn't create the image to copy. Try a smaller size",
+      });
+    } else {
+      toast.error("Your browser blocked copying images. Use Download instead");
+    }
   }
 };

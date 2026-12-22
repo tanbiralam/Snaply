@@ -193,14 +193,16 @@ export default function ResizeEditor() {
   };
 
   const copy = () => {
+    if (!imgRef.current || !src || !out) return;
     const canvas = render();
     if (!canvas) return toast.error("Export failed");
     copyImage(canvasToPng(canvas));
   };
 
   const download = () => {
+    if (!imgRef.current || !src || !out) return;
     const canvas = render();
-    if (!canvas || !out) return toast.error("Export failed");
+    if (!canvas) return toast.error("Export failed");
     canvas.toBlob(
       (blob) => {
         // Oversized canvases (browser limits ~16k px/side) come back null.

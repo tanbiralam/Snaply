@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { site } from "@/lib/site";
 import { toast } from "sonner";
 import { Copy, Download, ImageIcon, Loader2 } from "lucide-react";
-import { copyImage } from "@/lib/clipboard";
+import { blobToPng, copyImage } from "@/lib/clipboard";
 import { BrandMark } from "@/components/BrandMark";
 
 type Status = "idle" | "processing" | "done" | "error";
@@ -111,7 +111,8 @@ export default function RemoveBackgroundEditor() {
 
   const copy = useCallback(() => {
     const blob = resultBlobRef.current;
-    if (blob) copyImage(Promise.resolve(blob));
+    // Re-encode only if the model ever returns something other than PNG.
+    if (blob) copyImage(blobToPng(blob));
   }, []);
 
   const reset = useCallback(() => {
