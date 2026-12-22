@@ -1,5 +1,6 @@
 import {
   ArrowRightLeft,
+  Binary,
   Code,
   Crop,
   Eraser,
@@ -18,6 +19,7 @@ import {
    Add an import here when a registry entry uses a new icon. */
 const icons: Record<string, LucideIcon> = {
   ArrowRightLeft,
+  Binary,
   Code,
   Crop,
   Eraser,

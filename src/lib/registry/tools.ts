@@ -104,6 +104,27 @@ export const tools: readonly Tool[] = [
     status: "live",
   },
   {
+    slug: "ascii-art",
+    category: "create",
+    name: "ASCII Art Generator",
+    description:
+      "Turn any image into ASCII, braille, or block-character art — with color, dithering, edge detection, and PNG, SVG, HTML, or terminal export.",
+    keywords: [
+      "ascii",
+      "ascii art",
+      "text art",
+      "braille",
+      "terminal",
+      "ansi",
+      "character art",
+      "image to text",
+      "dither",
+      "retro",
+    ],
+    icon: "Binary",
+    status: "live",
+  },
+  {
     slug: "quote",
     category: "create",
     name: "Quote Card",

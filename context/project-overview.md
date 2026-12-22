@@ -29,6 +29,7 @@ Pixltly is a free, privacy-first image toolkit that runs entirely in the browser
 - **OG Image Generator** — title/subtitle/screenshot to social & blog cards (`/create/og-image`)
 - **Favicon Generator** — logo, letter, or emoji to a full favicon/app-icon package (multi-res .ico, PNGs, manifest, embed code) (`/create/favicon`)
 - **Quote Card** — text + name + handle + avatar to tweet/quote graphics (`/create/quote`)
+- **ASCII Art Generator** — image to ASCII / braille / block-character art with color modes, dithering, edge detection, presets, and PNG / SVG / HTML / ANSI / text export (`/create/ascii-art`)
 - **QR Code Generator** _(planned)_ — text/URL to a downloadable QR code image, with size and color/foreground-background controls (`/create/qr-code`)
 
 ### Edit
