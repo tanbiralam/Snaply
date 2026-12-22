@@ -14,7 +14,7 @@ Snaply is an open-source, in-browser image toolkit. Every tool runs entirely cli
 
 ## Tools
 
-All 11 tools are live. Add a 12th by following the [registry pattern](#adding-a-tool) — see [CONTRIBUTING.md](CONTRIBUTING.md).
+All 12 tools are live. Add a 13th by following the [registry pattern](#adding-a-tool) — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### 🎨 Create
 
@@ -25,6 +25,7 @@ All 11 tools are live. Add a 12th by following the [registry pattern](#adding-a-
 | **Code Snippet**        | `/create/code-snippet`| Turn a code snippet into a shareable, syntax-highlighted image with custom backgrounds and window chrome.         |
 | **Favicon Generator**   | `/create/favicon`     | Turn a logo into a full favicon & app icon package — every size, a multi-res `.ico`, manifest, and embed code.    |
 | **Quote Card**          | `/create/quote`       | Turn text, a name, a handle, and an avatar into social-post and quote graphics.                                   |
+| **ASCII Art Generator** | `/create/ascii-art`   | Turn any image into ASCII, braille, or block-character art — color modes, dithering, edge detection, PNG/SVG/HTML/ANSI export. |
 
 ### ✏️ Edit
 
@@ -114,7 +115,7 @@ src/
 │   ├── layout.tsx, page.tsx, not-found.tsx, providers.tsx
 │   ├── sitemap.ts, robots.ts       # registry-generated, no manual URL list
 │   ├── tools/page.tsx              # /tools directory (search + category chips)
-│   ├── create/                     # screenshot, og-image, code-snippet, favicon, quote
+│   ├── create/                     # screenshot, og-image, code-snippet, favicon, quote, ascii-art
 │   ├── edit/                       # resize, metadata, redact, remove-background, watermark
 │   └── optimize/                   # compress
 ├── components/
@@ -129,7 +130,7 @@ src/
 ├── lib/
 │   ├── registry/tools.ts           # single source of truth — every tool's metadata
 │   ├── site.ts                     # branding, URLs, logo/OG-image config
-│   ├── canvasHelpers.ts, ogRender.ts, quoteRender.ts, deviceMockups.ts
+│   ├── canvasHelpers.ts, ogRender.ts, quoteRender.ts, ascii.ts, asciiRender.ts, deviceMockups.ts
 │   ├── encode.ts, decode.ts        # zero-dep image codecs (BMP/ICO/PPM/TGA/ICNS, etc.)
 │   ├── exif.ts, watermark.ts, resize.ts, zip.ts, codeHighlighter.ts
 │   └── utils.ts
@@ -163,7 +164,7 @@ The footer, `/tools` directory, ⌘K command palette, homepage grid, and `sitema
 
 Every tool follows the same constraint: **no network request ever carries user image data.** There is no backend and no API route in this app. Processing is done with:
 
-- **Canvas API** — Screenshot Stylizer, OG Image Maker, Code Snippet, Quote Card, Redact & Blur, Resize & Crop, Watermark, Favicon Generator
+- **Canvas API** — Screenshot Stylizer, OG Image Maker, Code Snippet, Quote Card, ASCII Art Generator, Redact & Blur, Resize & Crop, Watermark, Favicon Generator
 - **WebAssembly** — Remove Background (`@imgly/background-removal`, ~40MB model, dynamic-imported only on first use of that one tool)
 - **Byte-level parsing, no re-encode** — Metadata Viewer (hand-rolled JPEG/PNG EXIF reader + lossless stripper)
 - **Browser File API + Canvas** — Compress & Convert (reads files locally, re-encodes, zips for batch download)

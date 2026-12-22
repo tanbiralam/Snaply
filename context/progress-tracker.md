@@ -317,6 +317,13 @@ change.
   - Updated the three landing links (`Hero`, `Nav`, `CTA`) from `/editor` to `/create/screenshot`.
   - `npm run build` passes with no type errors.
 
+- **ASCII Art Generator** (2026-12-23, `/create/ascii-art`):
+  - `src/lib/ascii.ts` — pure engine (no DOM): luminance → auto-levels/brightness/contrast/gamma → optional Sobel edge glyphs (`- \ | /`, aspect-corrected) → quantize with none/ordered(Bayer)/Floyd–Steinberg dithering → grid. Charsets: classic, detailed (70-char), blocks, dots, binary, custom, and braille (2×4 dots per cell). Color modes: mono, original (saturation), gradient map. Exporters: text, 24-bit ANSI, HTML, SVG (explicit per-glyph x so grids align in any font). `parseAscii` + `selfCheck()` (run with `node --experimental-strip-types`).
+  - `src/lib/asciiRender.ts` — DOM half: progressive-halving resample, `drawAscii` (glyph centered per cell; shade blocks drawn as rects to avoid seams), `fitScale` (16k px / 120 MP cap), built-in sample image.
+  - `AsciiEditor.tsx` — upload/drop/paste (reuses `decode.ts` formats), sample, 8 presets, live Preview/Text views, deferred heavy work, localStorage persistence, Copy text/image/ANSI/Markdown, Download PNG (1–4×)/TXT/SVG/HTML/ANS.
+  - Registry entry + `Binary` icon; context docs updated; `npm run build` passes.
+  - Pixel-art edge case: grid capped at 120k cells (`MAX_CELLS`).
+
 ## In Progress
 
 - None.
