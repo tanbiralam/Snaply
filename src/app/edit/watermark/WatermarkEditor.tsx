@@ -16,7 +16,8 @@ import {
   type WmSettings,
 } from "@/lib/watermark";
 import { toast } from "sonner";
-import { Download, ImageIcon, Loader2, Plus, RotateCcw, Upload, X } from "lucide-react";
+import { Copy, Download, ImageIcon, Loader2, Plus, RotateCcw, Upload, X } from "lucide-react";
+import { canvasToPng, copyImage } from "@/lib/clipboard";
 import { BrandMark } from "@/components/BrandMark";
 
 const STORAGE_KEY = "watermark";
@@ -282,6 +283,11 @@ export default function WatermarkEditor() {
       mime,
       0.92
     );
+  };
+
+  const copy = () => {
+    const canvas = canvasRef.current;
+    if (canvas) copyImage(canvasToPng(canvas));
   };
 
   // ponytail: images are rendered one at a time so only one full-size canvas is alive;
@@ -561,6 +567,15 @@ export default function WatermarkEditor() {
                   >
                     <ImageIcon className="h-3.5 w-3.5" />
                     {batch ? "Clear all" : "Replace"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copy}
+                    disabled={needsLogo || progress !== null}
+                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border hairline text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy
                   </button>
                 </div>
                 {batch && (

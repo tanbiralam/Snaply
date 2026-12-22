@@ -8,6 +8,7 @@ import { dataUrlToBlob } from "@/lib/utils";
 import { readMetadata, stripMetadata, type MetadataResult } from "@/lib/exif";
 import { toast } from "sonner";
 import {
+  Copy,
   Download,
   ImageIcon,
   MapPin,
@@ -15,6 +16,7 @@ import {
   ShieldOff,
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
+import { blobToPng, copyImage } from "@/lib/clipboard";
 
 export default function MetadataEditor() {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
@@ -73,6 +75,11 @@ export default function MetadataEditor() {
     });
   }, [mime]);
 
+  const copyClean = useCallback(() => {
+    if (!bytesRef.current) return;
+    copyImage(blobToPng(new Blob([stripMetadata(bytesRef.current)], { type: mime })));
+  }, [mime]);
+
   const reset = useCallback(() => {
     bytesRef.current = null;
     setDataUrl(null);
@@ -120,6 +127,15 @@ export default function MetadataEditor() {
                 >
                   <ImageIcon className="h-3.5 w-3.5" />
                   Replace
+                </button>
+                <button
+                  type="button"
+                  onClick={copyClean}
+                  disabled={!meta || meta.format === "unsupported"}
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border hairline text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors disabled:opacity-40"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
                 </button>
                 <button
                   type="button"

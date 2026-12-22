@@ -11,7 +11,8 @@ import { site } from "@/lib/site";
 import { clientToImage, normalizeRect } from "@/lib/resize";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Download, Eraser, ImageIcon, Undo2 } from "lucide-react";
+import { Copy, Download, Eraser, ImageIcon, Undo2 } from "lucide-react";
+import { canvasToPng, copyImage } from "@/lib/clipboard";
 import { BrandMark } from "@/components/BrandMark";
 
 type RedactMode = "pixelate" | "blur" | "solid";
@@ -227,6 +228,11 @@ export default function RedactEditor() {
     }, "image/png");
   }, []);
 
+  const copy = useCallback(() => {
+    const canvas = workRef.current;
+    if (canvas) copyImage(canvasToPng(canvas));
+  }, []);
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <header className="flex h-14 shrink-0 items-center justify-between border-b hairline px-5">
@@ -340,19 +346,29 @@ export default function RedactEditor() {
                     Clear
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    baseImgRef.current = null;
-                    setImage(null);
-                    setSize(null);
-                    setRegions([]);
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 h-9 rounded-lg border hairline text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                >
-                  <ImageIcon className="h-3.5 w-3.5" />
-                  Replace image
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      baseImgRef.current = null;
+                      setImage(null);
+                      setSize(null);
+                      setRegions([]);
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 h-9 rounded-lg border hairline text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    Replace image
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copy}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 h-9 rounded-lg border hairline text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={download}

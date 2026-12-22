@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   FileImage,
   ChevronDown,
+  Copy,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -15,7 +16,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn, dataUrlToBlob } from "@/lib/utils";
+import { copyImage } from "@/lib/clipboard";
 
 interface ExportButtonProps {
   onExport: (format: "png" | "jpeg" | "webp") => string | null;
@@ -100,6 +102,19 @@ export const ExportButton = ({ onExport, disabled }: ExportButtonProps) => {
     setTimeout(() => setLastExported(null), 3000);
   };
 
+  // The clipboard takes PNG only, whatever format is picked for download.
+  const handleCopy = () =>
+    copyImage(
+      new Promise<Blob>((resolve, reject) => {
+        // Yield one frame so the click paints before the synchronous canvas export.
+        setTimeout(() => {
+          const dataUrl = onExport("png");
+          if (dataUrl) resolve(dataUrlToBlob(dataUrl));
+          else reject(new Error("export failed"));
+        }, 50);
+      })
+    );
+
   const selectedFormatOption = formatOptions.find(
     (f) => f.value === selectedFormat
   );
@@ -182,6 +197,21 @@ export const ExportButton = ({ onExport, disabled }: ExportButtonProps) => {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <button
+        type="button"
+        onClick={handleCopy}
+        disabled={disabled || isExporting}
+        aria-label="Copy image"
+        title="Copy image"
+        className={cn(
+          "inline-flex items-center justify-center h-9 w-9 rounded-lg border hairline",
+          "text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors",
+          "disabled:opacity-40 disabled:cursor-not-allowed"
+        )}
+      >
+        <Copy className="w-4 h-4" />
+      </button>
     </div>
   );
 };

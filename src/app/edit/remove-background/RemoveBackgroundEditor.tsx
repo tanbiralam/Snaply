@@ -9,7 +9,8 @@ import { ImageUpload } from "@/components/ImageUpload";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { site } from "@/lib/site";
 import { toast } from "sonner";
-import { Download, ImageIcon, Loader2 } from "lucide-react";
+import { Copy, Download, ImageIcon, Loader2 } from "lucide-react";
+import { blobToPng, copyImage } from "@/lib/clipboard";
 import { BrandMark } from "@/components/BrandMark";
 
 type Status = "idle" | "processing" | "done" | "error";
@@ -29,6 +30,7 @@ export default function RemoveBackgroundEditor() {
   const [status, setStatus] = useState<Status>("idle");
   const [progress, setProgress] = useState(0);
   const resultRef = useRef<string | null>(null);
+  const resultBlobRef = useRef<Blob | null>(null);
 
   const run = useCallback(async (dataUrl: string) => {
     setStatus("processing");
@@ -46,6 +48,7 @@ export default function RemoveBackgroundEditor() {
       if (resultRef.current) URL.revokeObjectURL(resultRef.current);
       const url = URL.createObjectURL(blob);
       resultRef.current = url;
+      resultBlobRef.current = blob;
       setResult(url);
       setStatus("done");
     } catch (err) {
@@ -106,9 +109,16 @@ export default function RemoveBackgroundEditor() {
     a.click();
   }, []);
 
+  const copy = useCallback(() => {
+    const blob = resultBlobRef.current;
+    // Re-encode only if the model ever returns something other than PNG.
+    if (blob) copyImage(blobToPng(blob));
+  }, []);
+
   const reset = useCallback(() => {
     if (resultRef.current) URL.revokeObjectURL(resultRef.current);
     resultRef.current = null;
+    resultBlobRef.current = null;
     setImage(null);
     setResult(null);
     setStatus("idle");
@@ -179,6 +189,15 @@ export default function RemoveBackgroundEditor() {
                   Retry
                 </button>
               )}
+              <button
+                type="button"
+                onClick={copy}
+                disabled={status !== "done"}
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border hairline text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors disabled:opacity-40"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copy
+              </button>
               <button
                 type="button"
                 onClick={download}

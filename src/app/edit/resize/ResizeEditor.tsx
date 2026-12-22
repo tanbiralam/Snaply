@@ -18,7 +18,8 @@ import {
   targetSize,
 } from "@/lib/resize";
 import { toast } from "sonner";
-import { Download, ImageIcon, RotateCcw } from "lucide-react";
+import { Copy, Download, ImageIcon, RotateCcw } from "lucide-react";
+import { canvasToPng, copyImage } from "@/lib/clipboard";
 import { BrandMark } from "@/components/BrandMark";
 
 const ASPECTS: { label: string; value: number | null }[] = [
@@ -178,16 +179,30 @@ export default function ResizeEditor() {
   const srcMime = image?.slice(5, image.indexOf(";")) ?? "";
   const mime = srcMime in EXT ? srcMime : "image/png";
 
-  const download = () => {
+  const render = () => {
     const img = imgRef.current;
-    if (!img || !src || !out) return;
+    if (!img || !src || !out) return null;
     const canvas = document.createElement("canvas");
     canvas.width = out.w;
     canvas.height = out.h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return toast.error("Export failed");
+    if (!ctx) return null;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, src.x, src.y, src.w, src.h, 0, 0, out.w, out.h);
+    return canvas;
+  };
+
+  const copy = () => {
+    if (!imgRef.current || !src || !out) return;
+    const canvas = render();
+    if (!canvas) return toast.error("Export failed");
+    copyImage(canvasToPng(canvas));
+  };
+
+  const download = () => {
+    if (!imgRef.current || !src || !out) return;
+    const canvas = render();
+    if (!canvas) return toast.error("Export failed");
     canvas.toBlob(
       (blob) => {
         // Oversized canvases (browser limits ~16k px/side) come back null.
@@ -375,6 +390,14 @@ export default function ResizeEditor() {
                   >
                     <ImageIcon className="h-3.5 w-3.5" />
                     Replace
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copy}
+                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border hairline text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy
                   </button>
                 </div>
                 <button
